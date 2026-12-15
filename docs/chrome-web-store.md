@@ -89,7 +89,10 @@ Co wyróżnia PolarnikTTS:
   francuski, chiński, japoński, arabski, hindi…), lektor w 47 – głosy dobierają się do
   wybranego języka, a napisy tłumaczą się właśnie na niego.
 
-Wymaga zainstalowania darmowego serwera PolarnikTTS (Windows/Linux/macOS, Python) – instrukcja
+Działa na Windows 10 i 11, macOS (13 Ventura i nowszy) oraz Linux.
+
+Wymaga zainstalowania darmowego serwera PolarnikTTS (program w Pythonie na tym samym komputerze;
+na Windows instalator jednym kliknięciem, na Linux i macOS jedno polecenie w Terminalu) – instrukcja
 i kod źródłowy: https://github.com/mrtipeq/PolarnikTTS. Autor: MrTip (Tipson) – https://tipson.pl.
 Bez reklam, bez telemetrii, licencja MIT.
 

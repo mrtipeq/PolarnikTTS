@@ -1,6 +1,7 @@
 import { ServerClient } from "../lib/api.js";
 import { loadSettings, saveSettings } from "../lib/settings.js";
 import { initI18n, localizeDom, resolveTargetLang, TARGET_LANGS } from "../lib/i18n.js";
+import { showStartDialog } from "../lib/startdialog.js";
 
 const $ = (id) => document.getElementById(id);
 let t = (k) => k;
@@ -42,8 +43,10 @@ async function init() {
   $("btnStart").addEventListener("click", async () => {
     $("btnStart").disabled = true;
     $("startText").textContent = t("common.startingServer");
-    const resp = await chrome.runtime.sendMessage({ type: "server_start" });
-    if (resp?.ok && resp.running) {
+    document.body.style.minHeight = "380px";      // room for the progress dialog in the small popup
+    const { ok, resp } = await showStartDialog({ t, serverUrl: settings.serverUrl, serverToken: settings.serverToken });
+    if (ok) {
+      document.body.style.minHeight = "";
       $("startText").textContent = "";
       $("startRow").hidden = true;
       $("serverDot").className = "dot ok";

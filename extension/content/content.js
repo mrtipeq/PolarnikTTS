@@ -10,6 +10,7 @@
   const { createPanel } = await import(chrome.runtime.getURL("content/panel.js"));
   const { eventsToLines, linesToSentences, isPolishLike, parseTimedtext } = await import(chrome.runtime.getURL("content/captions.js"));
   const { initI18n, resolveTargetLang, normalizeLangTag, youtubeTlang, TARGET_LANGS } = await import(chrome.runtime.getURL("lib/i18n.js"));
+  const { speakable } = await import(chrome.runtime.getURL("lib/pronounce.js"));
 
   // Diagnostic log: console + an in-memory ring buffer the popup can copy ("Copy log").
   const LOG = [];
@@ -530,7 +531,10 @@
     async synthesize(i) {
       const s = this.sentences[i];
       try {
-        const res = await this.client.tts({ text: s.pl, engine: settings.engine, voice: settings.voice, speed: settings.speed, lang: this.targetLang });
+        // pronunciation exceptions: "6V" -> "sześć woltów", "w 2004 roku" -> "w dwa tysiące czwartym roku", user rules
+        const text = speakable(s.pl, { lang: this.targetLang, builtin: settings.pronBuiltin !== false, rulesText: settings.pronRules });
+        if (text !== s.pl && (this.pronLogged || 0) < 20) { this.pronLogged = (this.pronLogged || 0) + 1; log(`pronunciation #${i}: "${s.pl.slice(0, 100)}" -> "${text.slice(0, 140)}"`); }
+        const res = await this.client.tts({ text, engine: settings.engine, voice: settings.voice, speed: settings.speed, lang: this.targetLang });
         if (this.destroyed) return;
         const url = URL.createObjectURL(res.blob);
         let duration = res.duration;

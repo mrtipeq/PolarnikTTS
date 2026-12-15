@@ -3,6 +3,7 @@
 // onSettingsChanged in content.js.
 
 import { TARGET_LANGS, systemLang } from "../lib/i18n.js";
+import { showStartDialog } from "../lib/startdialog.js";
 
 export function createPanel({ container, getSettings, saveSettings, client, onClose, onServerStarted, t, targetLang }) {
   // t: translator from lib/i18n.js; targetLang(): current voice-over language (filters the voice list)
@@ -192,23 +193,24 @@ export function createPanel({ container, getSettings, saveSettings, client, onCl
   async function startServer() {
     serverMsg = t("common.startingServer");
     render();
-    const resp = await chrome.runtime.sendMessage({ type: "server_start" });
-    if (resp?.ok && resp.running) {
+    const { ok, resp } = await showStartDialog({ t, client: client() });
+    if (ok) {
       serverMsg = "";
       await refreshLists();
-      render();
+      if (!root.hidden) render();
       onServerStarted?.();
     } else {
       serverMsg = resp?.hostMissing
         ? t(resp?.os && resp.os !== "win" ? "common.hostMissingUnix" : "common.hostMissing")
         : t("common.failed", { error: resp?.error || "?" });
-      render();
+      if (!root.hidden) render();
       setTimeout(() => { serverMsg = ""; if (!root.hidden) render(); }, 6000);
     }
   }
 
   // ---- open / close -------------------------------------------------------------------
   function onDocClick(ev) {
+    if (ev.target?.id === "polarnik-start-dialog") return;     // clicks in the start-progress dialog
     if (!root.contains(ev.target) && !ev.target.closest?.(".polarnik-btn")) close();
   }
   function onKey(ev) { if (ev.key === "Escape") close(); }

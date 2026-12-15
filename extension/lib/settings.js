@@ -16,10 +16,12 @@ export const DEFAULT_SETTINGS = {
   lookaheadS: 30,        // how far ahead sentences are synthesized
   maxRate: 1.35,         // max playback speed-up used to fit a sentence into its slot
   lagMode: "speed",      // "speed": speed the voice up | "video": slow the video down when the voice lags
+  pronBuiltin: true,     // built-in Polish reading rules (units, years, versions, decimals) - lib/pronounce.js
+  pronRules: "",         // user pronunciation exceptions, one per line: "text = reading" / "re: regex = reading"
 };
 
 /** Settings whose change requires re-synthesizing (new session); the rest apply live. */
-export const RESTART_KEYS = ["serverUrl", "serverToken", "engine", "voice", "speed", "translator", "targetLang"];
+export const RESTART_KEYS = ["serverUrl", "serverToken", "engine", "voice", "speed", "translator", "targetLang", "pronBuiltin", "pronRules"];
 
 export async function loadSettings() {
   const stored = await chrome.storage.local.get("settings");

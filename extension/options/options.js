@@ -1,6 +1,8 @@
 import { ServerClient, isLocalUrl, originPattern } from "../lib/api.js";
 import { loadSettings, saveSettings } from "../lib/settings.js";
 import { createManager } from "./manage.js";
+import { speakable, parseRules } from "../lib/pronounce.js";
+import { showStartDialog } from "../lib/startdialog.js";
 import { initI18n, localizeDom, resolveTargetLang, systemLang, UI_LANGS, TARGET_LANGS } from "../lib/i18n.js";
 
 const $ = (id) => document.getElementById(id);
@@ -205,13 +207,15 @@ async function stopServer() {
   }
 }
 
-// Ask the native messaging host (install_host.cmd) to start the local server, then reconnect.
+// Ask the native messaging host (install_host.cmd / install.sh) to start the local server - with a
+// progress dialog that shows what the launcher is waiting for - then reconnect.
 async function startServer() {
   $("btnStart").disabled = true;
   setStatus($("serverStatus"), t("common.startingServer"));
   try {
-    const resp = await chrome.runtime.sendMessage({ type: "server_start" });
-    if (resp?.ok && resp.running) {
+    const client = new ServerClient($("serverUrl").value.trim() || "http://127.0.0.1:8765", $("serverToken").value);
+    const { ok, resp } = await showStartDialog({ t, client });
+    if (ok) {
       await connect(false);
     } else if (resp?.hostMissing) {
       setStatus($("serverStatus"), t(resp?.os && resp.os !== "win" ? "common.hostMissingUnix" : "common.hostMissing"), "err");
@@ -252,7 +256,7 @@ async function testVoice() {
   try {
     const t0 = performance.now();
     const res = await client.tts({
-      text: $("testText").value.trim(),
+      text: speakable($("testText").value.trim(), { lang: targetLang(), builtin: $("pronBuiltin").checked, rulesText: $("pronRules").value }),
       engine: $("engine").value,
       voice: $("voice").value,
       speed: parseFloat($("speed").value),
@@ -306,6 +310,20 @@ async function testTranslator() {
   }
 }
 
+// ---- pronunciation exceptions: live preview of what the engine will get ----
+function updatePronPreview() {
+  const { errors } = parseRules($("pronRules").value);
+  const errText = errors.map((e) => t("opt.pronRuleError", { line: e.line, error: e.error })).join(" · ");
+  setStatus($("pronStatus"), errText, errText ? "err" : "");
+  const src = $("pronTest").value;
+  $("pronResult").textContent = src ? speakable(src, { lang: targetLang(), builtin: $("pronBuiltin").checked, rulesText: $("pronRules").value }) : "";
+}
+
+async function pronListen() {
+  $("testText").value = $("pronTest").value;
+  await testVoice();
+}
+
 async function save() {
   const uiChanged = $("uiLang").value !== settings.uiLang;
   settings = await saveSettings({
@@ -323,6 +341,8 @@ async function save() {
     lagMode: $("lagMode").value,
     offsetMs: parseInt($("offsetMs").value, 10),
     lookaheadS: parseInt($("lookaheadS").value, 10),
+    pronBuiltin: $("pronBuiltin").checked,
+    pronRules: $("pronRules").value,
   });
   setStatus($("saveStatus"), t("common.saved"), "ok");
   setTimeout(() => setStatus($("saveStatus"), ""), 2000);
@@ -426,6 +446,12 @@ async function init() {
   $("btnTest").addEventListener("click", testVoice);
   $("btnTranslateTest").addEventListener("click", testTranslator);
   $("btnSave").addEventListener("click", save);
+  $("pronBuiltin").checked = settings.pronBuiltin !== false;
+  $("pronRules").value = settings.pronRules || "";
+  $("pronTest").value = t("opt.pronTestDefault");
+  for (const id of ["pronBuiltin", "pronRules", "pronTest"]) $(id).addEventListener("input", updatePronPreview);
+  $("btnPronListen").addEventListener("click", pronListen);
+  updatePronPreview();
   $("btnDiagRefresh").addEventListener("click", loadDiagnostics);
   $("diagPick").addEventListener("change", loadDiagnostics);
   $("btnDiagCopy").addEventListener("click", async () => {

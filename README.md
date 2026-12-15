@@ -13,6 +13,10 @@ polski · English · 中文 · 粵語 · हिन्दी · español · fran�
 اردو · Bahasa Indonesia · Deutsch · 日本語 · Kiswahili · मराठी · తెలుగు · Türkçe · தமிழ் · Tiếng Việt ·
 한국어 · فارسی — plus 24 more voice-over languages (čeština, magyar, українська, italiano, …).
 
+💻 **Runs on Windows 10 / 11, macOS and Linux** - the extension in Google Chrome,
+the engine server as a Python program on the same computer. One-click installer on Windows, a
+one-line installer on Linux and macOS; "Start server" in the extension works on all three.
+
 <p align="center">
   <img src="docs/screenshots/08_language_picker_en.png" alt="Options page in English with the interface-language picker open: 23 languages in their native names" width="760">
 </p>
@@ -139,7 +143,15 @@ LLM providers restore punctuation and sentence boundaries; DeepL and YouTube do 
 
 ## Installation
 
-Requirements: Python 3.10+, Chrome 116+. For local GPU engines: an NVIDIA GPU with a recent driver.
+### Supported systems
+
+| System | Status | Installer | Notes |
+|---|---|---|---|
+| **Windows 10 / 11** (64-bit) | ✅ main platform | `install.cmd` | all engines; local GPU engines (Chatterbox, XTTS-v2) need an NVIDIA GPU |
+| **macOS** 13 Ventura or newer | ✅ tested on Intel | the same one-liner as Linux (`install-linux.sh`) | Python 3.10-3.13 (e.g. `brew install python@3.12`); Edge TTS, cloud engines, Piper where onnxruntime installs; no CUDA, so no local GPU engines |
+| **Linux** (Ubuntu, Debian, Fedora, Mint, …) | ✅ | `install-linux.sh` one-liner | Python 3.10+; local GPU engines with an NVIDIA GPU |
+
+Requirements on every system: Python 3.10+, Chrome 116+. For local GPU engines: an NVIDIA GPU with a recent driver.
 
 ### Windows
 
@@ -215,6 +227,13 @@ The easiest way is one line in a terminal (Ctrl+Alt+T), as your normal user - no
 ```bash
 curl -fsSL https://raw.githubusercontent.com/mrtipeq/PolarnikTTS/main/install-linux.sh | bash
 ```
+
+On macOS paste the same line into Terminal. Install Python 3.12 first if you use Homebrew
+(`brew install python@3.12`): the newest Python releases (3.14+) do not have ready-made packages
+for every engine yet. On Intel Macs the offline Piper voices may not be installable at all
+(no onnxruntime build); the installer then skips Piper and everything else - Microsoft Edge
+voices, cloud engines, translators - works as usual. Double-click **Start PolarnikTTS
+server.command** in `~/PolarnikTTS` to run the server from Finder.
 
 It downloads PolarnikTTS into `~/PolarnikTTS` (running it again updates it and keeps your
 `config.yaml`, voices and models), installs the server, registers the launcher in Chrome /

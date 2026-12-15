@@ -129,6 +129,15 @@ def cuda_info() -> dict[str, Any]:
     return info
 
 
+def cuda_info_nowait() -> dict[str, Any]:
+    """cuda_info() without blocking the event loop: nvidia-smi can take seconds on the first call
+    (driver wake-up), long enough for the launcher's /health probe to time out and treat a
+    healthy, starting server as hung. Until the background probe finishes this reports "pending"."""
+    if _CUDA_CACHE is not None:
+        return _CUDA_CACHE
+    return {"available": False, "device": None, "vram_gb": 0, "pending": True}
+
+
 def create_app(config: Config) -> FastAPI:
     state = State(config)
     app = FastAPI(title="PolarnikTTS engine server", version=__version__)
@@ -136,6 +145,9 @@ def create_app(config: Config) -> FastAPI:
 
     @app.on_event("startup")
     async def start_warm_up() -> None:
+        import threading
+
+        threading.Thread(target=cuda_info, name="cuda-probe", daemon=True).start()
         state.warm_up()
 
     # Chrome extensions send Origin: chrome-extension://<id>; allow everything, the
@@ -165,7 +177,7 @@ def create_app(config: Config) -> FastAPI:
             f"{' – ' + t.info().reason if t.info().reason else ''}</li>"
             for t in state.translators.values()
         ) or "<li>none (only YouTube auto-translate in the extension)</li>"
-        cuda = cuda_info()
+        cuda = cuda_info_nowait()
         cuda_html = f"{cuda['device']} ({cuda['vram_gb']} GB)" if cuda["available"] else "none (CPU / cloud only)"
         return f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <title>PolarnikTTS engine server</title>
@@ -191,7 +203,7 @@ interface here. Voice settings live in the extension's options page in Chrome.</
             "name": "PolarnikTTS",
             "version": __version__,
             "uptime_s": round(time.time() - state.started, 1),
-            "cuda": cuda_info(),
+            "cuda": cuda_info_nowait(),
             "engines_ready": state.ready_engines(),
             "engines_loading": state.loading(),
             "warming": bool(state.loading()),

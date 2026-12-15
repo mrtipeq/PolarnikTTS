@@ -103,6 +103,33 @@
     <p class="muted" data-i18n="opt.translationHelp">LLM translators restore punctuation and sentence boundaries – that is what gives the voice-over natural intonation. Enable them and enter API keys in "Engines and voices" above.</p>
   </section>
 
+  <section id="pronunciation">
+    <h2 data-i18n="opt.pron">Pronunciation</h2>
+    <p class="muted" data-i18n="opt.pronHelp">Before the text goes to the voice, numbers and symbols are turned into words, so that "6V" is not read as a date and "in 2004" gets the right ending.</p>
+    <div class="row">
+      <label for="pronBuiltin" data-i18n="opt.pronBuiltin">Built-in Polish rules</label>
+      <div><label><input id="pronBuiltin" type="checkbox" checked> <span class="muted" data-i18n="opt.pronBuiltinHint">units (V, mA, W, Hz, °C, %, GB…), years with "rok", versions (v6), decimals</span></label></div>
+    </div>
+    <div class="row">
+      <label for="pronRules"><span data-i18n="opt.pronRules">Your exceptions</span><br><span class="muted" data-i18n="opt.pronRulesHint">one per line: text = reading</span></label>
+      <textarea id="pronRules" rows="6" spellcheck="false" style="font-family:ui-monospace,Consolas,monospace" data-i18n-placeholder="opt.pronRulesPlaceholder" placeholder="6V = version six&#10;EWA = Ewa&#10;re: (\d+)x = $1 times"></textarea>
+    </div>
+    <div class="row">
+      <label></label>
+      <div><span id="pronStatus" class="status"></span></div>
+    </div>
+    <div class="row">
+      <label for="pronTest" data-i18n="opt.pronTest">Check a sentence</label>
+      <input id="pronTest" type="text" style="width:100%;box-sizing:border-box;padding:6px 8px;font:inherit;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit">
+    </div>
+    <div class="row">
+      <label data-i18n="opt.pronResult">The voice will read</label>
+      <div><div id="pronResult" class="info" style="min-height:1.4em"></div>
+        <button id="btnPronListen" type="button" data-i18n="common.listen">Listen</button></div>
+    </div>
+    <p class="muted" data-i18n="opt.pronSaveHint">Changes apply after "Save" at the bottom of the page.</p>
+  </section>
+
   <section>
     <h2 data-i18n="opt.playback">Playback</h2>
     <div class="row">
@@ -174,6 +201,7 @@
       <div>
         <p><b>PolarnikTTS</b> <span id="aboutVersion" class="muted"></span></p>
         <p data-i18n="about.what">Voice-over for YouTube – translates the subtitles and reads them in real time with the engine of your choice: local (GPU/CPU) or cloud, with voice cloning from your own sample.</p>
+        <p data-i18n="about.platforms">Runs on Windows 10 / 11, macOS and Linux – in Google Chrome, with the free PolarnikTTS server on the same computer.</p>
         <p><span data-i18n="about.author">Author:</span> <b>MrTip (Darek)</b> · <a href="https://tipson.pl" target="_blank" rel="noopener">Tipson</a> · <a href="https://tipson.pl" target="_blank" rel="noopener">tipson.pl</a> · <a href="https://github.com/mrtipeq/PolarnikTTS" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/mrtipeq/PolarnikTTS/issues" target="_blank" rel="noopener" data-i18n="about.report">report a problem</a></p>
         <p data-i18n-html="about.credits">Designed and built entirely under the command of <b>Claude Fable 5.1 (High)</b> by Anthropic – from the analysis of the original, through architecture and the server and extension code, to testing – to MrTip's idea and requirements.</p>
         <p class="muted" id="aboutStats"></p>
