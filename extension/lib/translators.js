@@ -5,16 +5,18 @@
 // on the user's computer, which never refuses. Translators that just failed for a reason that
 // will not go away in a minute are skipped for a while, in every tab (chrome.storage.local).
 
-export const OWN_ORDER = ["deepl", "google_cloud", "gemini", "openai", "anthropic", "ollama"];
+export const OWN_ORDER = ["deepl", "azure", "google_cloud", "gemini", "groq", "mistral", "openai", "anthropic", "ollama"];
+// translators that need no key, in the order they are tried after the user's own ones
+const KEYLESS = ["google", "mymemory", "offline"];
 const COOLDOWN_KEY = "translatorCooldown";
 
 /** Ordered ids of the ready server translators to try, without `skip`. */
 export function rankTranslators(items, skip = new Set()) {
   const ready = (items || []).filter((x) => x.ready && x.id !== "youtube" && !skip.has(x.id));
-  const own = ready.filter((x) => x.id !== "google" && x.id !== "offline")
+  const own = ready.filter((x) => !KEYLESS.includes(x.id))
     .sort((a, b) => (OWN_ORDER.indexOf(a.id) + 1 || 99) - (OWN_ORDER.indexOf(b.id) + 1 || 99))
     .map((x) => x.id);
-  return [...own, ...["google", "offline"].filter((id) => ready.some((x) => x.id === id))];
+  return [...own, ...KEYLESS.filter((id) => ready.some((x) => x.id === id))];
 }
 
 export async function cooledDown() {
@@ -55,4 +57,5 @@ export function translatorFailure(msg, t) {
   return { why: m.replace(/^\/translate: (HTTP \d+ )?/, "").replace(/^\{"detail":"|"\}$/g, "").slice(0, 160), ms: 0 };
 }
 
-export const translatorName = (id) => (id === "google" ? "Google Translate" : id === "google_cloud" ? "Google Cloud" : id);
+const NAMES = { google: "Google Translate", google_cloud: "Google Cloud", azure: "Azure Translator", mymemory: "MyMemory", deepl: "DeepL" };
+export const translatorName = (id) => NAMES[id] || id;

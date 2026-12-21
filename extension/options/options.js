@@ -488,6 +488,21 @@ async function init() {
   $("btnTest").addEventListener("click", testVoice);
   $("btnTranslateTest").addEventListener("click", testTranslator);
   $("btnSave").addEventListener("click", save);
+  // Autosave: every setting is stored a moment after it changes (the "Save" button at the bottom
+  // was easy to miss). Text fields save after a short pause in typing.
+  let autosaveTimer = null;
+  const autosave = (delay) => {
+    clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(async () => {
+      await save();
+      setStatus($("saveStatus"), t("opt.autosaved"), "ok");
+    }, delay);
+  };
+  for (const id of ["uiLang", "targetLang", "engine", "voice", "translator", "lagMode", "pronBuiltin",
+                    "speed", "voiceVolume", "duckingDb", "maxRate", "offsetMs", "lookaheadS"]) {
+    $(id).addEventListener("change", () => autosave(150));
+  }
+  for (const id of ["serverUrl", "serverToken", "pronRules"]) $(id).addEventListener("input", () => autosave(900));
   $("pronBuiltin").checked = settings.pronBuiltin !== false;
   $("pronRules").value = settings.pronRules || "";
   $("pronTest").value = t("opt.pronTestDefault");

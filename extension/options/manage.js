@@ -7,7 +7,7 @@ import { TARGET_LANGS } from "../lib/i18n.js";
 
 // Which items can list their provider's models (GET <base_url>/models via the server).
 const MODEL_LISTING = {
-  translators: (t) => ["openai", "gemini", "ollama"].includes(t.id),
+  translators: (t) => ["openai", "gemini", "ollama", "groq", "mistral"].includes(t.id),
   engines: (e) => ["openai_tts", "gemini_tts"].includes(e.id),
 };
 
@@ -136,15 +136,110 @@ export function createManager({ root, getClient, onChanged, t, targetLang }) {
       }
       form.appendChild(row);
     }
-    const save = h("button", "", t("common.save"));
-    save.type = "button";
-    save.addEventListener("click", async () => {
-      const values = {};
-      form.querySelectorAll("[data-key]").forEach((i) => { values[i.dataset.key] = i.value; });
-      await run(() => getClient().manageConfig(section, item.id, values), t("common.saved"));
+    // Autosave: every change is written to config.yaml right away (a separate "Save" button was
+    // easy to miss). A translator that gets a key or an e-mail is switched on at the same time.
+    let saving = null;
+    const autosave = () => {
+      clearTimeout(saving);
+      saving = setTimeout(async () => {
+        const values = {};
+        form.querySelectorAll("[data-key]").forEach((i) => { values[i.dataset.key] = i.value; });
+        const filled = Object.entries(values).some(([k, v]) => ["api_key", "email"].includes(k) && v && v !== "•••");
+        if (section === "translators" && filled && !item.enabled) values.enabled = true;
+        await run(() => getClient().manageConfig(section, item.id, values), t("mg.autosaved"));
+      }, 150);
+    };
+    form.querySelectorAll("[data-key]").forEach((i) => {
+      i.addEventListener("change", autosave);
+      if (i.type === "password" || i.type === "text") i.addEventListener("paste", () => setTimeout(autosave, 0));
     });
-    form.appendChild(save);
+    form.appendChild(h("p", "muted small", esc(t("mg.autosaveHint"))));
+    const keyInput = form.querySelector('[data-key="api_key"]');
+    if (keyInput && KEY_PAGES[item.id]) form.prepend(keyCapture(section, item, keyInput));
     return form;
+  }
+
+  // ---- "Sign in and get the key": open the provider's key page, watch the clipboard ----------
+  // The user signs in on the provider's site (with Google, if it offers that) and clicks its
+  // "copy" button; when they come back, the key is recognised in the clipboard, filled in,
+  // saved, the translator switched on and tested. Nothing to remember, nothing to paste.
+  const KEY_PATTERNS = {
+    gemini: /\bAIza[0-9A-Za-z_-]{35}\b/,
+    google_cloud: /\bAIza[0-9A-Za-z_-]{35}\b/,
+    deepl: /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?::fx)?\b/i,
+    openai: /\bsk-(?!ant-)[A-Za-z0-9_-]{20,}\b/,
+    anthropic: /\bsk-ant-[A-Za-z0-9_-]{20,}\b/,
+    groq: /\bgsk_[A-Za-z0-9]{20,}\b/,
+    mistral: /^[A-Za-z0-9]{32}$/,
+    azure: /^(?:[0-9a-f]{32}|[A-Za-z0-9]{84})$/i,
+    elevenlabs: /\b(?:sk_[0-9a-f]{40,}|[0-9a-f]{32})\b/,
+  };
+  let watcher = null;          // the one active clipboard watch { stop() }
+
+  function keyCapture(section, item, input) {
+    const box = h("div", "key-capture");
+    const btn = h("button", "primary", esc(t("mg.signInGetKey")));
+    btn.type = "button";
+    const status = h("span", "status");
+    const help = h("p", "muted", esc(t.has(`mg.keyHelp.${item.id}`) ? t(`mg.keyHelp.${item.id}`) : ""));
+    box.append(help, btn, status);
+    btn.addEventListener("click", async () => {
+      // clipboard access is an optional permission, asked for only here (on this click)
+      let granted = false;
+      try { granted = await chrome.permissions.request({ permissions: ["clipboardRead"] }); } catch { granted = false; }
+      chrome.tabs.create({ url: KEY_PAGES[item.id], active: true });
+      if (!granted) {
+        status.textContent = t("mg.pasteKeyHere");
+        status.className = "status";
+        input.focus();
+        return;
+      }
+      watcher?.stop();
+      watchClipboard(section, item, input, status);
+    });
+    return box;
+  }
+
+  function watchClipboard(section, item, input, status) {
+    const pattern = KEY_PATTERNS[item.id];
+    const deadline = Date.now() + 15 * 60e3;
+    let busy = false;
+    status.textContent = t("mg.waitingForKey");
+    status.className = "status";
+    const check = async () => {
+      if (busy || !document.hasFocus()) return;
+      if (Date.now() > deadline) { stop(); status.textContent = t("mg.keyWaitTimeout"); return; }
+      busy = true;
+      try {
+        const text = ((await navigator.clipboard.readText()) || "").trim();
+        const m = text.match(pattern);
+        if (m) {
+          stop();
+          const key = m[0];
+          input.value = key;
+          status.textContent = t("mg.keyFound");
+          await getClient().manageConfig(section, item.id, { api_key: key, ...(section === "translators" ? { enabled: true } : {}) });
+          let msg = t("mg.keySaved");
+          let bad = false;
+          if (section === "translators") {
+            try {
+              await getClient().manageReload();
+              const res = await getClient().translate({ sentences: ["Hello, how are you?"], sourceLang: "en", translator: item.id, targetLang: targetLang() });
+              msg = t("mg.keyWorks", { sample: res.translations?.[0] || "" });
+            } catch (e) { msg = t("mg.keySavedButFailed", { error: e.message.slice(0, 200) }); bad = true; }
+          }
+          await refresh();
+          onChanged?.();
+          note(msg, bad);
+        }
+      } catch { /* clipboard not readable right now (page not focused) - next round */ }
+      finally { busy = false; }
+    };
+    const timer = setInterval(check, 1500);
+    window.addEventListener("focus", check);
+    function stop() { clearInterval(timer); window.removeEventListener("focus", check); if (watcher?.stop === stop) watcher = null; }
+    watcher = { stop };
+    check();
   }
 
   function engineCard(e) {
@@ -328,12 +423,8 @@ export function createManager({ root, getClient, onChanged, t, targetLang }) {
     b.addEventListener("click", () => run(() => getClient().manageConfig("translators", tr.id, { enabled: !tr.enabled }), tr.enabled ? t("mg.disabledDone") : t("mg.enabledDone")));
     actions.appendChild(b);
     card.appendChild(actions);
-    if (KEY_PAGES[tr.id]) {
-      // where to get a key - one click instead of searching the provider's console
-      const p = h("p", "muted");
-      p.innerHTML = `${esc(t(`mg.keyHelp.${tr.id}`))} <a href="${KEY_PAGES[tr.id]}" target="_blank" rel="noopener">${esc(t("mg.getKey"))}</a>`;
-      card.appendChild(p);
-    }
+    if (!tr.fields.length && t.has(`mg.keyHelp.${tr.id}`)) card.appendChild(h("p", "muted", esc(t(`mg.keyHelp.${tr.id}`))));
+    if (tr.fields.length && !KEY_PAGES[tr.id] && t.has(`mg.keyHelp.${tr.id}`)) card.appendChild(h("p", "muted", esc(t(`mg.keyHelp.${tr.id}`))));
     const form = fieldsForm("translators", tr);
     if (form) card.appendChild(form);
     if (tr.id === "ollama") card.appendChild(ollamaBlock(tr));
@@ -343,9 +434,13 @@ export function createManager({ root, getClient, onChanged, t, targetLang }) {
   const KEY_PAGES = {
     gemini: "https://aistudio.google.com/apikey",
     deepl: "https://www.deepl.com/your-account/keys",
-    google_cloud: "https://console.cloud.google.com/apis/library/translate.googleapis.com",
+    google_cloud: "https://console.cloud.google.com/apis/credentials",
+    azure: "https://portal.azure.com/#create/Microsoft.CognitiveServicesTextTranslation",
+    groq: "https://console.groq.com/keys",
+    mistral: "https://console.mistral.ai/api-keys",
     openai: "https://platform.openai.com/api-keys",
     anthropic: "https://console.anthropic.com/settings/keys",
+    elevenlabs: "https://elevenlabs.io/app/settings/api-keys",
   };
 
   // Suggested Ollama models: Bielik (Polish LLM) only makes sense for Polish; Gemma covers the rest.

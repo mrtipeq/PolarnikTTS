@@ -6,10 +6,12 @@ import logging
 from typing import Any
 
 from .anthropic_tr import AnthropicTranslator
+from .azure_tr import AzureTranslator
 from .base import Translator, TranslatorInfo  # noqa: F401
 from .deepl_tr import DeepLTranslator
 from .google_cloud import GoogleCloudTranslator
 from .google_free import GoogleFreeTranslator
+from .mymemory_tr import MyMemoryTranslator
 from .offline import OfflineTranslator
 from .openai_compat import OpenAICompatTranslator
 
@@ -17,7 +19,7 @@ log = logging.getLogger(__name__)
 
 TRANSLATOR_CLASSES: dict[str, type[Translator]] = {
     cls.type: cls for cls in (OpenAICompatTranslator, AnthropicTranslator, DeepLTranslator, GoogleFreeTranslator,
-                              GoogleCloudTranslator, OfflineTranslator)
+                              GoogleCloudTranslator, OfflineTranslator, AzureTranslator, MyMemoryTranslator)
 }
 
 

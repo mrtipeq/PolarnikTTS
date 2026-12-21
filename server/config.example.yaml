@@ -100,6 +100,35 @@ translators:
     api_key: ""
     model: claude-haiku-4-5
 
+  # Microsoft Azure Translator (F0 tier: 2 million characters a month free). region: the
+  # resource's "Location/Region" (empty or "global" for a global resource).
+  azure:
+    type: azure
+    enabled: false
+    api_key: ""
+    region: ""
+
+  # MyMemory: free, no key; an e-mail address raises the daily limit from ~5,000 to ~50,000 characters
+  mymemory:
+    type: mymemory
+    enabled: false
+    email: ""
+
+  # Fast cloud LLMs with free tiers (OpenAI-compatible)
+  groq:
+    type: openai_compat
+    enabled: false
+    base_url: https://api.groq.com/openai/v1
+    api_key: ""
+    model: openai/gpt-oss-20b
+
+  mistral:
+    type: openai_compat
+    enabled: false
+    base_url: https://api.mistral.ai/v1
+    api_key: ""
+    model: mistral-small-latest
+
   # Official Google Translate with your own key (no captcha). First 500,000 characters a month
   # are free, but the Google Cloud project needs billing enabled.
   google_cloud:

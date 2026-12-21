@@ -63,3 +63,9 @@ h3 { font-size: 14px; margin: 14px 0 4px; }
 .about { display: flex; gap: 16px; align-items: flex-start; }
 .about img { border-radius: 12px; flex: none; }
 .about p { margin: 4px 0; }
+
+/* "Sign in and get the key" block in translator / engine cards */
+.key-capture { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 10px; }
+.key-capture p { flex: 1 1 100%; margin: 0; }
+.key-capture .status { flex: 1 1 260px; }
+p.small { font-size: 12px; margin: 6px 0 0; }

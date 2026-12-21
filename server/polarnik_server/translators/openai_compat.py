@@ -23,6 +23,11 @@ class OpenAICompatTranslator(Translator):
             return False, "base_url not set"
         if not self.cfg.get("model"):
             return False, "model not set"
+        base = str(self.cfg.get("base_url"))
+        local = any(h in base for h in ("://127.0.0.1", "://localhost", "://[::1]", "://192.168.", "://10.", "://172."))
+        if not local and not self.cfg.get("api_key"):
+            # a cloud LLM without a key would only fail with HTTP 401 - do not offer it
+            return False, "api_key not set"
         return True, ""
 
     async def translate(self, sentences, source_lang, context_before, context_after, target_lang="pl"):

@@ -139,8 +139,16 @@ the subtitle time slot and plays it on a Web Audio clock while ducking the origi
 
 `openai_compat` (OpenAI, Gemini in OpenAI mode, Ollama with e.g. Bielik, OpenRouter, LM Studio),
 `anthropic`, `deepl`, `google_cloud` (the official Google Cloud Translation API with your own key -
-no captcha; 500,000 characters a month free, billing must be enabled on the project), and `youtube`
-(YouTube's own auto-translate, handled inside the extension).
+no captcha; 500,000 characters a month free, billing must be enabled on the project), `azure`
+(Microsoft Azure Translator, 2 million characters a month free on the F0 tier), `mymemory` (free,
+no key, daily limit; off by default), `groq` and `mistral` (cloud LLMs with free tiers, presets of
+`openai_compat`), and `youtube` (YouTube's own auto-translate, handled inside the extension).
+
+**Keys without typing.** Every translator card in the options page has a "Sign in and get the
+key" button: it opens the provider's key page (sign in there, also with Google where offered),
+and when you copy the key and come back, the extension recognises it in the clipboard (optional
+`clipboardRead` permission, asked on that click), fills it in, saves it, switches the translator
+on and tests it. All settings and server fields save themselves.
 LLM providers restore punctuation and sentence boundaries; DeepL and YouTube do not.
 
 Two translators are built in and need no key:
@@ -154,8 +162,8 @@ Two translators are built in and need no key:
   the download; the translation is simpler than DeepL or an LLM.
 
 **Fallback chain.** When the chosen translator fails, the voice-over does not stop: it switches to
-the next available one - YouTube -> your own translators (DeepL, Google Cloud, Gemini, OpenAI, Claude, Ollama)
--> Google -> offline. A translator that failed for a lasting reason (quota used up, key rejected,
+the next available one - YouTube -> your own translators (DeepL, Azure, Google Cloud, Gemini, Groq,
+Mistral, OpenAI, Claude, Ollama) -> Google -> MyMemory -> offline. A translator that failed for a lasting reason (quota used up, key rejected,
 rate limit, captcha) is skipped for a while (6 h / 1 h / 15 min) in every tab.
 
 ## Installation
