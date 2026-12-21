@@ -323,5 +323,11 @@
   "start.retry": "Spróbuj ponownie",
   "start.copy": "Kopiuj szczegóły",
   "start.copied": "Skopiowano",
-  "about.platforms": "Działa na Windows 10 / 11, macOS i Linux – w Google Chrome, z darmowym serwerem PolarnikTTS na tym samym komputerze."
+  "about.platforms": "Działa na Windows 10 / 11, macOS i Linux – w Google Chrome, z darmowym serwerem PolarnikTTS na tym samym komputerze.",
+  "start.waitWorker": "czekam, aż Chrome uruchomi usługę rozszerzenia ({s} s)",
+  "start.workerDown": "Chrome nie uruchomił usługi rozszerzenia PolarnikTTS. Otwórz chrome://extensions, kliknij „Odśwież” przy PolarnikTTS i spróbuj ponownie.",
+  "notice.translatorSwitched": "tłumacz „{from}” nie działa ({why}) – przełączam na „{to}”",
+  "err.translatorQuota": "wyczerpany limit tłumacza (np. 500 000 znaków miesięcznie w darmowym DeepL)",
+  "err.translatorAuth": "klucz API odrzucony lub nieustawiony",
+  "err.noTranslatorLeft": "żaden tłumacz nie działa ({why}) – dodaj klucz innego tłumacza w ustawieniach lub spróbuj później"
 }

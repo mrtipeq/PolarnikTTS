@@ -50,6 +50,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         .catch((e) => sendResponse({ error: String(e) }));
       return true; // async
     }
+    case "ping":
+      // the start dialog wakes the worker with this before it opens its port
+      sendResponse({ pong: true });
+      return false;
     case "open_options":
       chrome.runtime.openOptionsPage();
       return false;

@@ -10,7 +10,8 @@
 import { ServerClient } from "./api.js";
 
 const HOST_ID = "polarnik-start-dialog";
-const ENGINE_WAIT_S = 45;           // after that the dialog closes; slow engines keep loading in the background
+const ENGINE_WAIT_S = 45;
+const CONNECT_WAIT_S = 30;          // how long to wait for the extension's service worker (Chrome just started)           // after that the dialog closes; slow engines keep loading in the background
 
 const CSS = `
 :host { all: initial; }
@@ -184,6 +185,7 @@ export function showStartDialog({ t, client, serverUrl, serverToken, container }
   btnRetry.addEventListener("click", () => { close(false); showStartDialog({ t, client: api, container }).then(resolveFn); });
 
   function fail(resp) {
+    if (resp && !resp.event) history.push({ s: +((Date.now() - t0) / 1000).toFixed(1), ...resp });
     phase = "err";
     clearInterval(tick);
     finalResp = resp;
@@ -195,6 +197,7 @@ export function showStartDialog({ t, client, serverUrl, serverToken, container }
     if (resp?.hostMissing) msg = t(resp.os && resp.os !== "win" ? "common.hostMissingUnix" : "common.hostMissing");
     else msg = resp?.error || "?";
     errBox.textContent = msg;
+    if (resp?.detail && resp.detail !== msg) { const c = el("code"); c.textContent = `\n${resp.detail}`; errBox.append(c); }
     if (resp?.log) { const c = el("code"); c.textContent = `\n${resp.log}`; errBox.append(c); }
     errBox.hidden = false;
     btnRetry.hidden = !!resp?.hostMissing;
@@ -278,15 +281,84 @@ export function showStartDialog({ t, client, serverUrl, serverToken, container }
     }
   }
 
-  try {
-    port = chrome.runtime.connect({ name: "server_start" });
-    port.onMessage.addListener(onMessage);
-    port.onDisconnect.addListener(() => {
-      if (phase === "run" && !finalResp) fail({ error: chrome.runtime.lastError?.message || t("start.lost") });
-    });
-  } catch (e) {
-    fail({ error: String(e?.message || e) });
+  // Connect to the service worker. Right after Chrome starts (or after the extension was
+  // updated) the worker may not be up yet and connect() fails with "Receiving end does not
+  // exist" - wake it with a ping and keep retrying instead of failing at once. A port that drops
+  // mid-start is reopened: the worker replays the progress so far (or, if it was restarted,
+  // joins the start the launcher is already running).
+  const connectUntil = t0 + CONNECT_WAIT_S * 1000;
+  const reconnectUntil = t0 + 150 * 1000;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let lastErr = "";
+  let gotMessage = false;
+
+  // -> "ok" (current worker), "legacy" (a worker that answers but does not know "ping": Chrome
+  // still runs the previous version's service worker, e.g. an unpacked extension whose files
+  // were replaced without "Reload" - it has no progress port, only the one-shot start) or
+  // "down" (no worker within CONNECT_WAIT_S)
+  async function wakeWorker() {
+    while (!closed) {
+      try {
+        const r = await chrome.runtime.sendMessage({ type: "ping" });
+        if (r?.pong) return "ok";
+        history.push({ s: +((Date.now() - t0) / 1000).toFixed(1), worker: "answers without ping - older version" });
+        return "legacy";
+      } catch (e) {
+        lastErr = String(e?.message || e);
+      }
+      if (Date.now() > connectUntil) return "down";
+      setStep(0, "run", t("start.waitWorker", { s: Math.round((Date.now() - t0) / 1000) }));
+      history.push({ s: +((Date.now() - t0) / 1000).toFixed(1), retry: lastErr });
+      await sleep(1000);
+    }
+    return "down";
   }
+
+  function friendly(err) {
+    return /receiving end does not exist|could not establish connection|extension context invalidated/i.test(err || "")
+      ? t("start.workerDown") : (err || t("start.lost"));
+  }
+
+  // Fallback when a port cannot be kept open although the worker answers: the one-shot
+  // "server_start" message (no step details, but the same launcher and the same single start).
+  async function oneShot() {
+    advance(3, t("start.waiting", { s: Math.round((Date.now() - t0) / 1000) }));
+    const timer = setInterval(() => { if (phase === "run" && current === 3) setStep(3, "run", t("start.waiting", { s: Math.round((Date.now() - t0) / 1000) })); }, 1000);
+    let resp;
+    try { resp = await chrome.runtime.sendMessage({ type: "server_start" }); } catch (e) { resp = { ok: false, error: friendly(String(e?.message || e)), detail: String(e?.message || e) }; }
+    clearInterval(timer);
+    if (!closed) onMessage({ ...(resp || { ok: false, error: "empty reply" }), event: "done" });
+  }
+
+  let portFailures = 0;
+  async function connectLoop() {
+    if (closed || phase !== "run") return;
+    const worker = await wakeWorker();
+    if (closed) return;
+    if (worker === "down") return fail({ error: friendly(lastErr), detail: lastErr });
+    if (worker === "legacy" || (portFailures >= 3 && !gotMessage)) return oneShot();
+    try {
+      port = chrome.runtime.connect({ name: "server_start" });
+    } catch (e) {
+      lastErr = String(e?.message || e);
+      portFailures++;
+      if (Date.now() < reconnectUntil) { await sleep(1000); return connectLoop(); }
+      return fail({ error: friendly(lastErr), detail: lastErr });
+    }
+    port.onMessage.addListener((m) => { gotMessage = true; onMessage(m); });
+    port.onDisconnect.addListener(() => {
+      lastErr = chrome.runtime.lastError?.message || "";
+      port = null;
+      portFailures++;
+      if (closed || phase !== "run" || finalResp) return;
+      history.push({ s: +((Date.now() - t0) / 1000).toFixed(1), disconnected: lastErr });
+      if (Date.now() < reconnectUntil) setTimeout(connectLoop, 800);
+      else fail({ error: friendly(lastErr), detail: lastErr });
+    });
+  }
+
+  advance(0);
+  connectLoop();
   btnClose.focus();
   return result;
 }

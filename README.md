@@ -148,7 +148,7 @@ LLM providers restore punctuation and sentence boundaries; DeepL and YouTube do 
 | System | Status | Installer | Notes |
 |---|---|---|---|
 | **Windows 10 / 11** (64-bit) | ✅ main platform | `install.cmd` | all engines; local GPU engines (Chatterbox, XTTS-v2) need an NVIDIA GPU |
-| **macOS** 13 Ventura or newer | ✅ tested on Intel | the same one-liner as Linux (`install-linux.sh`) | Python 3.10-3.13 (e.g. `brew install python@3.12`); Edge TTS, cloud engines, Piper where onnxruntime installs; no CUDA, so no local GPU engines |
+| **macOS** 13 Ventura or newer | ✅ tested on Intel and Apple Silicon (A18 Pro) | the same one-liner as Linux (`install-linux.sh`) | Python 3.10-3.13 (e.g. `brew install python@3.12`); Edge TTS, cloud engines, Piper where onnxruntime installs; no CUDA, so no local GPU engines |
 | **Linux** (Ubuntu, Debian, Fedora, Mint, …) | ✅ | `install-linux.sh` one-liner | Python 3.10+; local GPU engines with an NVIDIA GPU |
 
 Requirements on every system: Python 3.10+, Chrome 116+. For local GPU engines: an NVIDIA GPU with a recent driver.

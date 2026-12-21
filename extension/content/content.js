@@ -86,6 +86,36 @@
   const targetLang = () => resolveTargetLang(settings);
   let session = null;      // active VoiceOverSession for the current video
   let notice = "";           // user-visible remark for the current video (cleared on restart)
+
+  // Server translators that just failed for a reason that will not go away in a minute (quota
+  // used up, key rejected, rate limit, captcha) are skipped for a while - in every tab, so the
+  // next video does not run into the same wall. { id: untilMs } in chrome.storage.local.
+  const COOLDOWN_KEY = "translatorCooldown";
+  async function cooledDown() {
+    try {
+      const { [COOLDOWN_KEY]: m = {} } = await chrome.storage.local.get(COOLDOWN_KEY);
+      const now = Date.now();
+      return new Set(Object.entries(m).filter(([, until]) => until > now).map(([id]) => id));
+    } catch { return new Set(); }
+  }
+  async function coolDown(id, ms) {
+    try {
+      const { [COOLDOWN_KEY]: m = {} } = await chrome.storage.local.get(COOLDOWN_KEY);
+      const now = Date.now();
+      for (const [k, until] of Object.entries(m)) if (until <= now) delete m[k];
+      m[id] = now + ms;
+      await chrome.storage.local.set({ [COOLDOWN_KEY]: m });
+    } catch { /* extension reloaded */ }
+  }
+  /** Why a translator failed, for the user and for how long to skip it (0 = transient). */
+  function translatorFailure(msg) {
+    const m = String(msg || "");
+    if (/\b456\b|quota|limit exceeded|character limit/i.test(m)) return { why: t("err.translatorQuota"), ms: 6 * 3600e3 };
+    if (/\b(401|403)\b|unauthori[sz]ed|forbidden|invalid (api )?key|not configured/i.test(m)) return { why: t("err.translatorAuth"), ms: 3600e3 };
+    if (/\b429\b|too many requests|rate.?limit/i.test(m)) return { why: t("err.rateLimited"), ms: 15 * 60e3 };
+    if (/blocked (requests from this network|by Google)/i.test(m)) return { why: t("err.googleBlocked"), ms: 15 * 60e3 };
+    return { why: m.replace(/^\/translate: (HTTP \d+ )?/, "").slice(0, 160), ms: 0 };
+  }
   let button = null;       // player-bar button element
   let panel = null;        // in-player settings panel
 
@@ -312,7 +342,8 @@
         // the engine server translate it - with the built-in free Google Translate unless the
         // user has a server translator of their own.
         this.mode = "server";
-        this.translatorOverride = await this.pickFallbackTranslator();
+        this.youtubeRefused = true;
+        this.translatorOverride = (await this.pickFallbackTranslator()) || "google";
         const trName = this.translatorOverride === "google" ? "Google Translate" : this.translatorOverride;
         notice = t(got.rateLimited ? "notice.youtubeRateLimited" : "notice.youtubeTranslateFailed", { translator: trName });
         warn(`YouTube translation unavailable${got.rateLimited ? " (HTTP 429)" : ""} - using the original track and the server translator "${this.translatorOverride}"`);
@@ -331,19 +362,28 @@
       return events;
     }
 
-    /** Translator to use when YouTube refuses its own translation: one the user set up with
-     *  their own key or a local model (they do not share the network's Google quota), and the
-     *  free built-in Google Translate only as the last resort. */
-    async pickFallbackTranslator() {
+    /** Translator to use when YouTube refuses its own translation or a server translator
+     *  fails: one the user set up with their own key or a local model (they do not share the
+     *  network's Google quota), the free built-in Google Translate as the last resort. Skips
+     *  translators that failed recently (see coolDown) and those in `exclude`. null = none left. */
+    async pickFallbackTranslator(exclude = []) {
       const order = ["deepl", "gemini", "openai", "anthropic", "ollama"];
+      const skip = new Set([...exclude, ...(await cooledDown())]);
       try {
         const { items = [] } = await this.client.translators();
-        const ready = items.filter((x) => x.ready && x.id !== "youtube" && x.id !== "google");
-        ready.sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));
-        log("server translators ready:", items.filter((x) => x.ready).map((x) => x.id).join(", ") || "none");
-        if (ready.length) return ready[0].id;
-      } catch (e) { warn("could not list the server translators:", e.message); }
-      return "google";
+        log("server translators ready:", items.filter((x) => x.ready).map((x) => x.id).join(", ") || "none",
+          skip.size ? `(skipping ${[...skip].join(", ")})` : "");
+        const ready = items.filter((x) => x.ready && x.id !== "youtube" && !skip.has(x.id));
+        const own = ready.filter((x) => x.id !== "google");
+        own.sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));
+        if (own.length) return own[0].id;
+        if (ready.some((x) => x.id === "google")) return "google";
+        if (!items.length && !skip.has("google")) return "google";   // old server without a list
+        return null;
+      } catch (e) {
+        warn("could not list the server translators:", e.message);
+        return skip.has("google") ? null : "google";
+      }
     }
 
     /** Get the text of one caption track: what the player already loaded, a re-fetch of a URL
@@ -490,22 +530,32 @@
         this.lastError = /translator not configured: google/.test(e.message) ? t("err.serverNoGoogle")
           : /blocked (requests from this network|by Google)/i.test(e.message) ? t("err.googleBlocked")
           : t("err.translation", { error: e.message });
-        if (this.translatorOverride && /blocked (requests from this network|by Google)/i.test(e.message)) {
-          this.fail(this.lastError);       // Google asks for a captcha: no point retrying
-          return;
-        }
-        if (this.translateFailures >= 2 && this.translatorOverride) {
-          // already the fallback for a refused YouTube translation - nothing left to switch to
-          this.fail(this.lastError);
-          return;
-        }
-        if (this.translateFailures >= 2) {
-          // Reading the untranslated text aloud would be useless - switch this video to
-          // YouTube's auto-translate instead and say so in the button tooltip / popup.
-          const why = e.message.replace(/^\/translate: /, "");
-          notice = t("notice.translatorFallback", { translator: settings.translator, error: why.slice(0, 160) });
-          warn(notice);
-          setTimeout(() => restartSession({ forceYoutube: true, notice }), 0);
+        const current = this.translatorOverride || settings.translator;
+        const failure = translatorFailure(e.message);
+        if (failure.ms || this.translateFailures >= 2) {
+          // This translator is out for now (DeepL quota, bad key, rate limit, captcha...):
+          // switch to the next one the server offers instead of stopping the voice-over.
+          if (failure.ms) await coolDown(current, failure.ms);
+          this.triedTranslators = [...(this.triedTranslators || []), current];
+          const next = await this.pickFallbackTranslator(this.triedTranslators);
+          if (this.destroyed) return;
+          if (next) {
+            const name = (id) => (id === "google" ? "Google Translate" : id);
+            notice = t("notice.translatorSwitched", { from: name(current), why: failure.why, to: name(next) });
+            warn(`translator "${current}" failed (${failure.why}) - switching to "${next}"`);
+            this.translatorOverride = next;
+            this.translateFailures = 0;
+            this.lastError = "";
+            return;                          // the next tick retries these sentences with `next`
+          }
+          if (!this.youtubeRefused && !this.forceYoutube) {
+            // no server translator left - YouTube's own auto-translate is the last option
+            notice = t("notice.translatorFallback", { translator: current, error: failure.why });
+            warn(notice);
+            setTimeout(() => restartSession({ forceYoutube: true, notice }), 0);
+            return;
+          }
+          this.fail(t("err.noTranslatorLeft", { why: failure.why }));
           return;
         }
         // leave the sentences untranslated so the next tick retries them after a short pause

@@ -323,5 +323,11 @@
   "start.retry": "Try again",
   "start.copy": "Copy details",
   "start.copied": "Copied",
-  "about.platforms": "Runs on Windows 10 / 11, macOS and Linux – in Google Chrome, with the free PolarnikTTS server on the same computer."
+  "about.platforms": "Runs on Windows 10 / 11, macOS and Linux – in Google Chrome, with the free PolarnikTTS server on the same computer.",
+  "start.waitWorker": "waiting for Chrome to start the extension's service ({s} s)",
+  "start.workerDown": "Chrome did not start the PolarnikTTS extension service. Open chrome://extensions, click “Reload” on PolarnikTTS and try again.",
+  "notice.translatorSwitched": "translator \"{from}\" is not working ({why}) – switching to \"{to}\"",
+  "err.translatorQuota": "translator quota used up (e.g. 500,000 characters a month on DeepL Free)",
+  "err.translatorAuth": "API key rejected or not set",
+  "err.noTranslatorLeft": "no translator is working ({why}) – add another translator's key in the options or try again later"
 }
