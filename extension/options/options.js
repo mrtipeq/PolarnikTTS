@@ -344,7 +344,9 @@ async function testTranslator() {
         failed.push(`${translatorName(tid)}: ${f.why}`);
       }
     }
-    setStatus($("translateTestStatus"), t("err.noTranslatorLeft", { why: failed.join("; ") || "-" }), "err");
+    setStatus($("translateTestStatus"), chosen === "youtube"
+      ? t("err.noTranslatorLeft", { why: failed.join("; ") || "-" })
+      : t("common.error", { error: failed[0] || "?" }), "err");
   } finally {
     $("btnTranslateTest").disabled = false;
   }

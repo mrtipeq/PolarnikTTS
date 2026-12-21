@@ -328,11 +328,25 @@ export function createManager({ root, getClient, onChanged, t, targetLang }) {
     b.addEventListener("click", () => run(() => getClient().manageConfig("translators", tr.id, { enabled: !tr.enabled }), tr.enabled ? t("mg.disabledDone") : t("mg.enabledDone")));
     actions.appendChild(b);
     card.appendChild(actions);
+    if (KEY_PAGES[tr.id]) {
+      // where to get a key - one click instead of searching the provider's console
+      const p = h("p", "muted");
+      p.innerHTML = `${esc(t(`mg.keyHelp.${tr.id}`))} <a href="${KEY_PAGES[tr.id]}" target="_blank" rel="noopener">${esc(t("mg.getKey"))}</a>`;
+      card.appendChild(p);
+    }
     const form = fieldsForm("translators", tr);
     if (form) card.appendChild(form);
     if (tr.id === "ollama") card.appendChild(ollamaBlock(tr));
     return card;
   }
+
+  const KEY_PAGES = {
+    gemini: "https://aistudio.google.com/apikey",
+    deepl: "https://www.deepl.com/your-account/keys",
+    google_cloud: "https://console.cloud.google.com/apis/library/translate.googleapis.com",
+    openai: "https://platform.openai.com/api-keys",
+    anthropic: "https://console.anthropic.com/settings/keys",
+  };
 
   // Suggested Ollama models: Bielik (Polish LLM) only makes sense for Polish; Gemma covers the rest.
   const OLLAMA_SUGGESTIONS = () => (targetLang() === "pl" ? [

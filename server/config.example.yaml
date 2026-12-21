@@ -100,6 +100,13 @@ translators:
     api_key: ""
     model: claude-haiku-4-5
 
+  # Official Google Translate with your own key (no captcha). First 500,000 characters a month
+  # are free, but the Google Cloud project needs billing enabled.
+  google_cloud:
+    type: google_cloud
+    enabled: false
+    api_key: ""
+
   deepl:
     type: deepl
     enabled: false

@@ -338,5 +338,15 @@
   "opt.installAfter": "When the installer has finished, restart Chrome (close all its windows) – from then on \"Start server\" works by itself.",
   "start.howToInstall": "How to install",
   "opt.tr_google": "Google Translate (free, no key)",
-  "opt.tr_offline": "Offline – on this computer (no key, no limits, simpler translation)"
+  "opt.tr_offline": "Offline – on this computer (no key, no limits, simpler translation)",
+  "err.translatorBilling": "the Google Cloud project has no billing enabled (required even for the free 500,000 characters a month)",
+  "opt.tr_google_cloud": "Google Cloud Translation (your API key, no captcha)",
+  "translator.google_cloud": "Google Cloud Translation – the official Google Translate with your API key (no captcha, 500k characters/month free)",
+  "translator.offline": "Offline – translation on this computer, no key, no limits, no internet (simpler)",
+  "mg.getKey": "Get a key →",
+  "mg.keyHelp.gemini": "Free key, no card: sign in with your Google account and click \"Create API key\".",
+  "mg.keyHelp.deepl": "DeepL API Free plan: 500k characters a month.",
+  "mg.keyHelp.google_cloud": "Enable \"Cloud Translation API\" in a Google Cloud project, then Credentials → Create API key. The project needs billing enabled, but the first 500k characters a month are free.",
+  "mg.keyHelp.openai": "Pay per use; translating subtitles costs cents.",
+  "mg.keyHelp.anthropic": "Pay per use; translating subtitles costs cents."
 }

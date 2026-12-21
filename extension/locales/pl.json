@@ -338,5 +338,15 @@
   "opt.installAfter": "Gdy instalator skończy, uruchom Chrome ponownie (zamknij wszystkie okna) – od tej pory przycisk „Uruchom serwer” działa sam.",
   "start.howToInstall": "Jak zainstalować",
   "opt.tr_google": "Google Translate (darmowy, bez klucza)",
-  "opt.tr_offline": "Offline – na tym komputerze (bez klucza i limitów, prostsze tłumaczenie)"
+  "opt.tr_offline": "Offline – na tym komputerze (bez klucza i limitów, prostsze tłumaczenie)",
+  "err.translatorBilling": "projekt Google Cloud nie ma włączonych płatności (wymagane także dla darmowych 500 000 znaków miesięcznie)",
+  "opt.tr_google_cloud": "Google Cloud Translation (Twój klucz API, bez captchy)",
+  "translator.google_cloud": "Google Cloud Translation – oficjalny Google Translate z Twoim kluczem API (bez captchy, 500 tys. znaków/mies. gratis)",
+  "translator.offline": "Offline – tłumaczenie na tym komputerze, bez klucza, limitów i internetu (prostsze)",
+  "mg.getKey": "Pobierz klucz →",
+  "mg.keyHelp.gemini": "Darmowy klucz bez karty: zaloguj się kontem Google i kliknij „Create API key”.",
+  "mg.keyHelp.deepl": "Darmowy plan DeepL API Free: 500 tys. znaków miesięcznie.",
+  "mg.keyHelp.google_cloud": "Włącz „Cloud Translation API” w projekcie Google Cloud, potem Dane logowania → Utwórz klucz API. Projekt musi mieć włączone płatności, ale pierwsze 500 tys. znaków miesięcznie jest bezpłatne.",
+  "mg.keyHelp.openai": "Płatne wg zużycia; tłumaczenie napisów kosztuje grosze.",
+  "mg.keyHelp.anthropic": "Płatne wg zużycia; tłumaczenie napisów kosztuje grosze."
 }

@@ -5,7 +5,7 @@
 // on the user's computer, which never refuses. Translators that just failed for a reason that
 // will not go away in a minute are skipped for a while, in every tab (chrome.storage.local).
 
-export const OWN_ORDER = ["deepl", "gemini", "openai", "anthropic", "ollama"];
+export const OWN_ORDER = ["deepl", "google_cloud", "gemini", "openai", "anthropic", "ollama"];
 const COOLDOWN_KEY = "translatorCooldown";
 
 /** Ordered ids of the ready server translators to try, without `skip`. */
@@ -48,10 +48,11 @@ export function translatorFailure(msg, t) {
   const m = String(msg || "");
   if (/\b456\b|quota|limit exceeded|character limit/i.test(m)) return { why: t("err.translatorQuota"), ms: 6 * 3600e3 };
   if (/blocked (requests from this network|by Google)/i.test(m)) return { why: t("err.googleBlocked"), ms: 15 * 60e3 };
+  if (/billing/i.test(m)) return { why: t("err.translatorBilling"), ms: 3600e3 };
   if (/\b(401|403)\b|unauthori[sz]ed|forbidden|invalid (api )?key|api key/i.test(m)) return { why: t("err.translatorAuth"), ms: 3600e3 };
   if (/\b429\b|too many requests|rate.?limit|resource.?exhausted/i.test(m)) return { why: t("err.rateLimited"), ms: 15 * 60e3 };
   if (/not configured|not ready/i.test(m)) return { why: m.replace(/^\/translate: (HTTP \d+ )?/, "").replace(/^\{"detail":"|"\}$/g, "").slice(0, 160), ms: 0 };
   return { why: m.replace(/^\/translate: (HTTP \d+ )?/, "").replace(/^\{"detail":"|"\}$/g, "").slice(0, 160), ms: 0 };
 }
 
-export const translatorName = (id) => (id === "google" ? "Google Translate" : id === "offline" ? "offline" : id);
+export const translatorName = (id) => (id === "google" ? "Google Translate" : id === "google_cloud" ? "Google Cloud" : id);

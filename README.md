@@ -138,7 +138,9 @@ the subtitle time slot and plays it on a Web Audio clock while ducking the origi
 ### Translation providers (server plugins)
 
 `openai_compat` (OpenAI, Gemini in OpenAI mode, Ollama with e.g. Bielik, OpenRouter, LM Studio),
-`anthropic`, `deepl`, and `youtube` (YouTube's own auto-translate, handled inside the extension).
+`anthropic`, `deepl`, `google_cloud` (the official Google Cloud Translation API with your own key -
+no captcha; 500,000 characters a month free, billing must be enabled on the project), and `youtube`
+(YouTube's own auto-translate, handled inside the extension).
 LLM providers restore punctuation and sentence boundaries; DeepL and YouTube do not.
 
 Two translators are built in and need no key:
@@ -152,7 +154,7 @@ Two translators are built in and need no key:
   the download; the translation is simpler than DeepL or an LLM.
 
 **Fallback chain.** When the chosen translator fails, the voice-over does not stop: it switches to
-the next available one - YouTube -> your own translators (DeepL, Gemini, OpenAI, Claude, Ollama)
+the next available one - YouTube -> your own translators (DeepL, Google Cloud, Gemini, OpenAI, Claude, Ollama)
 -> Google -> offline. A translator that failed for a lasting reason (quota used up, key rejected,
 rate limit, captcha) is skipped for a while (6 h / 1 h / 15 min) in every tab.
 
