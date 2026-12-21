@@ -12,7 +12,8 @@
 .NOTES
   In a git clone use "git pull" instead - this script refuses to run there.
   Kept (never overwritten): server\config.yaml, server\.venv, server\envs, server\models,
-  server\voices, server\logs, server\cache, host\pl.polarnik.launcher.json, host\polarnik_host.bat.
+  server\voices, server\logs, server\cache, tools (private Python), host\pl.polarnik.launcher.json,
+  host\polarnik_host.bat.
 #>
 param(
   [string]$Branch = "main",
@@ -70,7 +71,7 @@ try {
 
   # 3. Copy the new files over the installation (nothing is deleted, user data is excluded)
   Write-Host "Copying files into $root"
-  $xd = @(".venv", "envs", "models", "voices", "logs", "cache", "__pycache__")
+  $xd = @(".venv", "envs", "models", "voices", "logs", "cache", "tools", "__pycache__")
   $xf = @("config.yaml", "pl.polarnik.launcher.json", "polarnik_host.bat", "polarnik_host.sh")
   & robocopy $src.FullName $root /E /NFL /NDL /NJH /NJS /NP /XD $xd /XF $xf | Out-Null
   if ($LASTEXITCODE -ge 8) { throw "robocopy failed (exit code $LASTEXITCODE)" }

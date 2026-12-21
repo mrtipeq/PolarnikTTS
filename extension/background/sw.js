@@ -55,7 +55,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       sendResponse({ pong: true });
       return false;
     case "open_options":
-      chrome.runtime.openOptionsPage();
+      if (msg.hash) chrome.tabs.create({ url: chrome.runtime.getURL(`options/options.html#${msg.hash}`) });
+      else chrome.runtime.openOptionsPage();
       return false;
     case "server_start": {
       // one-shot start (no progress UI): joins a start that is already running instead of

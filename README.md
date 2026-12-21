@@ -143,15 +143,39 @@ LLM providers restore punctuation and sentence boundaries; DeepL and YouTube do 
 
 ## Installation
 
+### Quick install (one step, no administrator rights)
+
+The installer downloads PolarnikTTS, gets a private Python 3.12 when the computer has no suitable
+Python (with [uv](https://github.com/astral-sh/uv), inside the PolarnikTTS folder - nothing is
+installed system-wide), installs the engine server with the Microsoft Edge and Piper voices,
+registers the launcher for Chrome, starts the server and opens PolarnikTTS in the Chrome Web Store.
+Running it again updates the installation and keeps your settings, voices and models.
+
+**Windows 10 / 11** - press **Win+R**, paste this line and press Enter
+(or double-click [`Install-PolarnikTTS-Windows.cmd`](Install-PolarnikTTS-Windows.cmd)):
+
+```
+powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/mrtipeq/PolarnikTTS/main/install-windows.ps1 | iex"
+```
+
+**macOS and Linux** - open Terminal, paste this line and press Enter (no `sudo`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/mrtipeq/PolarnikTTS/main/install-linux.sh | bash
+```
+
+Then add the extension from the Chrome Web Store page that opens and restart Chrome once. The
+extension's options page shows the same line for your system when the server is not installed yet.
+
 ### Supported systems
 
 | System | Status | Installer | Notes |
 |---|---|---|---|
-| **Windows 10 / 11** (64-bit) | ✅ main platform | `install.cmd` | all engines; local GPU engines (Chatterbox, XTTS-v2) need an NVIDIA GPU |
-| **macOS** 13 Ventura or newer | ✅ tested on Intel and Apple Silicon (A18 Pro) | the same one-liner as Linux (`install-linux.sh`) | Python 3.10-3.13 (e.g. `brew install python@3.12`); Edge TTS, cloud engines, Piper where onnxruntime installs; no CUDA, so no local GPU engines |
-| **Linux** (Ubuntu, Debian, Fedora, Mint, …) | ✅ | `install-linux.sh` one-liner | Python 3.10+; local GPU engines with an NVIDIA GPU |
+| **Windows 10 / 11** (64-bit) | ✅ main platform | `install-windows.ps1` one-liner (or `install.cmd` in a clone) | all engines; local GPU engines (Chatterbox, XTTS-v2) need an NVIDIA GPU |
+| **macOS** 13 Ventura or newer | ✅ tested on Intel and Apple Silicon (A18 Pro) | the same one-liner as Linux (`install-linux.sh`) | Python is provided automatically when missing; Edge TTS, cloud engines, Piper where onnxruntime installs; no CUDA, so no local GPU engines |
+| **Linux** (Ubuntu, Debian, Fedora, Mint, …) | ✅ | `install-linux.sh` one-liner | Python is provided automatically when missing; local GPU engines with an NVIDIA GPU |
 
-Requirements on every system: Python 3.10+, Chrome 116+. For local GPU engines: an NVIDIA GPU with a recent driver.
+Requirements on every system: Chrome 116+ (Python 3.10-3.13 is used when present, otherwise the installer brings its own). For local GPU engines: an NVIDIA GPU with a recent driver.
 
 ### Windows
 

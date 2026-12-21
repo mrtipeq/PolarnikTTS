@@ -5,7 +5,9 @@
 #
 # Downloads PolarnikTTS into ~/PolarnikTTS (as the current user - never run it with sudo),
 # keeps an existing config.yaml, voices, models and engine environments, then runs install.sh,
-# which creates the Python environment and registers the launcher in Chrome/Chromium.
+# which creates the Python environment (downloading a private Python 3.12 with uv when the
+# system has no suitable one), registers the launcher in Chrome/Chromium, starts the server
+# and opens PolarnikTTS in the Chrome Web Store.
 set -euo pipefail
 
 REPO="${POLARNIK_REPO:-mrtipeq/PolarnikTTS}"
@@ -44,10 +46,11 @@ mkdir -p "$DEST"
 ( cd "$SRC" && find . -type f \
     ! -path "./server/config.yaml" ! -path "./server/.venv/*" ! -path "./server/envs/*" \
     ! -path "./server/models/*" ! -path "./server/voices/*" ! -path "./server/logs/*" ! -path "./server/cache/*" \
+    ! -path "./tools/*" \
     -print0 ) | while IFS= read -r -d '' f; do
   mkdir -p "$DEST/$(dirname "$f")"
   cp -f "$SRC/$f" "$DEST/$f"
 done
 echo "PolarnikTTS files are in $DEST"
 
-exec bash "$DEST/install.sh"
+POLARNIK_ONECLICK=1 exec bash "$DEST/install.sh"

@@ -54,6 +54,10 @@ async function init() {
       if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: "restart" }).catch(() => {});
     } else {
       $("startText").textContent = resp?.hostMissing ? t(resp?.os && resp.os !== "win" ? "common.hostMissingUnix" : "common.hostMissing") : t("common.failed", { error: resp?.error || "?" });
+      if (resp?.hostMissing) {
+        // not installed yet: the options page shows the one-step installer
+        chrome.tabs.create({ url: chrome.runtime.getURL("options/options.html#install") });
+      }
       $("btnStart").disabled = false;
     }
   });

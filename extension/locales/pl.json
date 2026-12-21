@@ -1,8 +1,8 @@
 {
   "common.startServer": "Uruchom serwer",
   "common.startingServer": "uruchamiam serwer…",
-  "common.hostMissing": "brak launchera – uruchom install_host.cmd w katalogu PolarnikTTS",
-  "common.hostMissingUnix": "brak launchera – zainstaluj go poleceniem pokazanym poniżej (Terminal, bez sudo), potem uruchom ponownie Chrome",
+  "common.hostMissing": "serwer PolarnikTTS nie jest jeszcze zainstalowany – instalacja w jednym kroku: Ustawienia → Serwer silników",
+  "common.hostMissingUnix": "serwer PolarnikTTS nie jest jeszcze zainstalowany – instalacja w jednym kroku: Ustawienia → Serwer silników",
   "common.failed": "nie udało się: {error}",
   "common.error": "błąd: {error}",
   "common.save": "Zapisz",
@@ -329,5 +329,12 @@
   "notice.translatorSwitched": "tłumacz „{from}” nie działa ({why}) – przełączam na „{to}”",
   "err.translatorQuota": "wyczerpany limit tłumacza (np. 500 000 znaków miesięcznie w darmowym DeepL)",
   "err.translatorAuth": "klucz API odrzucony lub nieustawiony",
-  "err.noTranslatorLeft": "żaden tłumacz nie działa ({why}) – dodaj klucz innego tłumacza w ustawieniach lub spróbuj później"
+  "err.noTranslatorLeft": "żaden tłumacz nie działa ({why}) – dodaj klucz innego tłumacza w ustawieniach lub spróbuj później",
+  "opt.notInstalled": "serwer PolarnikTTS nie jest jeszcze zainstalowany na tym komputerze",
+  "opt.installTitle": "Zainstaluj serwer PolarnikTTS – jeden krok, bez uprawnień administratora",
+  "opt.installHelp_win": "Naciśnij Win+R, wklej poniższą linijkę (przycisk „Kopiuj”) i naciśnij Enter. Instalator sam pobierze wszystko, czego potrzeba (także Pythona, jeśli go nie masz), zainstaluje głosy Microsoft Edge i Piper i uruchomi serwer. Trwa to kilka minut.",
+  "opt.installHelp_mac": "Otwórz Terminal (Cmd+Spacja, wpisz „Terminal”), wklej poniższą linijkę i naciśnij Enter. Instalator sam pobierze wszystko, czego potrzeba (także Pythona), do folderu PolarnikTTS w Twoim katalogu domowym i uruchomi serwer. Bez sudo.",
+  "opt.installHelp_linux": "Otwórz terminal (Ctrl+Alt+T), wklej poniższą linijkę i naciśnij Enter. Instalator sam pobierze wszystko, czego potrzeba (także Pythona), do ~/PolarnikTTS i uruchomi serwer. Bez sudo.",
+  "opt.installAfter": "Gdy instalator skończy, uruchom Chrome ponownie (zamknij wszystkie okna) – od tej pory przycisk „Uruchom serwer” działa sam.",
+  "start.howToInstall": "Jak zainstalować"
 }

@@ -116,9 +116,11 @@ export function showStartDialog({ t, client, serverUrl, serverToken, container }
   const btnRetry = el("button", "", t("start.retry"));
   const btnCopy = el("button", "sec", t("start.copy"));
   const btnClose = el("button", "sec", t("start.hide"));
+  const btnInstall = el("button", "", t("start.howToInstall"));
+  btnInstall.hidden = true;
   btnRetry.hidden = true;
   btnCopy.hidden = true;
-  btns.append(btnCopy, btnRetry, btnClose);
+  btns.append(btnCopy, btnInstall, btnRetry, btnClose);
   box.append(head, bar, list, logLine, errBox, btns);
   backdrop.append(box);
   root.append(backdrop);
@@ -182,6 +184,11 @@ export function showStartDialog({ t, client, serverUrl, serverToken, container }
     const text = [`PolarnikTTS ${chrome.runtime.getManifest().version} - server start`, ...history.map((h) => JSON.stringify(h))].join("\n");
     try { await navigator.clipboard.writeText(text); btnCopy.textContent = t("start.copied"); } catch { btnCopy.textContent = "✕"; }
   });
+  btnInstall.addEventListener("click", () => {
+    if (/\/options\/options\.html$/.test(location.pathname)) location.hash = "install";
+    else chrome.runtime.sendMessage({ type: "open_options", hash: "install" }).catch(() => {});
+    close();
+  });
   btnRetry.addEventListener("click", () => { close(false); showStartDialog({ t, client: api, container }).then(resolveFn); });
 
   function fail(resp) {
@@ -201,6 +208,10 @@ export function showStartDialog({ t, client, serverUrl, serverToken, container }
     if (resp?.log) { const c = el("code"); c.textContent = `\n${resp.log}`; errBox.append(c); }
     errBox.hidden = false;
     btnRetry.hidden = !!resp?.hostMissing;
+    if (resp?.hostMissing) {
+      // the server is not installed yet: the options page shows the one-step installer
+      btnInstall.hidden = false;
+    }
     btnCopy.hidden = false;
     btnClose.textContent = t("start.close");
     if (hidden) close();

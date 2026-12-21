@@ -9,6 +9,8 @@
 
 .PARAMETER Extras
   Comma-separated list of extras from server\pyproject.toml: edge, piper, chatterbox, xtts, elevenlabs, all.
+.PARAMETER Python
+  Python to use: a command ("py -3.12") or the full path to python.exe.
 .PARAMETER Cuda
   Kept for compatibility; GPU engines now pick their own CUDA build automatically (isolated envs).
 #>
@@ -39,7 +41,13 @@ Write-Host "Using Python: $py"
 $venv = Join-Path $server ".venv"
 if (-not (Test-Path $venv)) {
   Write-Host "Creating virtualenv $venv"
-  & cmd /c "$py -m venv `"$venv`""
+  if (Test-Path -LiteralPath $py -PathType Leaf) {
+    # a full path to python.exe (install-windows.ps1 passes one; it may contain spaces)
+    & $py -m venv $venv
+  } else {
+    & cmd /c "$py -m venv `"$venv`""
+  }
+  if ($LASTEXITCODE -ne 0) { throw "creating the virtualenv failed (exit code $LASTEXITCODE)" }
 }
 $pip = Join-Path $venv "Scripts\pip.exe"
 $vpy = Join-Path $venv "Scripts\python.exe"
@@ -87,4 +95,4 @@ foreach ($h in $heavy) {
 
 Write-Host ""
 Write-Host "Done. Start the server with:  .\run_server.ps1"
-Write-Host "Then load extension\ in Chrome: chrome://extensions -> Developer mode -> Load unpacked."
+Write-Host "Then add PolarnikTTS from the Chrome Web Store (or load extension\ unpacked) and restart Chrome."

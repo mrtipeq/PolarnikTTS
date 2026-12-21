@@ -30,3 +30,6 @@ Thumbs.db
 
 # Personal helper, not part of the project
 run_for_all.cmd
+
+# Private Python and uv downloaded by the installers
+tools/

@@ -13,6 +13,38 @@ OS="$(uname -s)"
 
 pyver() { "$1" -c 'import sys;print(sys.version_info[0]*100+sys.version_info[1])' 2>/dev/null || echo 0; }
 
+download() {   # download URL to stdout
+  if command -v curl >/dev/null 2>&1; then curl -fsSL "$1"
+  elif command -v wget >/dev/null 2>&1; then wget -qO- "$1"
+  else echo "Install curl or wget first" >&2; return 1; fi
+}
+
+# A private Python 3.12 inside $ROOT/tools, provisioned with uv (https://github.com/astral-sh/uv):
+# used when the system has no suitable Python, only a too new one, or one without the venv
+# module (Debian/Ubuntu without python3-venv). Nothing is installed system-wide, no sudo.
+# Prints the path of the Python executable.
+private_python() {
+  local tools="$ROOT/tools" uv target
+  if command -v uv >/dev/null 2>&1; then uv="$(command -v uv)"; else uv="$tools/uv/uv"; fi
+  if [ ! -x "$uv" ]; then
+    case "$OS-$(uname -m)" in
+      Darwin-arm64) target=aarch64-apple-darwin ;;
+      Darwin-x86_64) target=x86_64-apple-darwin ;;
+      Linux-x86_64) target=x86_64-unknown-linux-gnu ;;
+      Linux-aarch64|Linux-arm64) target=aarch64-unknown-linux-gnu ;;
+      *) echo "No ready-made uv for $OS $(uname -m)" >&2; return 1 ;;
+    esac
+    echo "Downloading uv to get a private Python 3.12 (into $tools)" >&2
+    mkdir -p "$tools/uv"
+    download "https://github.com/astral-sh/uv/releases/latest/download/uv-$target.tar.gz" \
+      | tar -xz -C "$tools/uv" --strip-components=1 || return 1
+  fi
+  export UV_PYTHON_INSTALL_DIR="$tools/python" UV_CACHE_DIR="$tools/uv-cache"
+  echo "Installing Python 3.12 into $UV_PYTHON_INSTALL_DIR (about 30 MB)" >&2
+  "$uv" python install 3.12 >&2 || return 1
+  "$uv" python find 3.12
+}
+
 # Prefer a Python that every dependency has ready-made packages for (3.10-3.13). Brand-new
 # releases (3.14+) often lack them for a while - e.g. onnxruntime, which Piper needs.
 BREW_PREFIX=""
@@ -25,8 +57,18 @@ if [ -z "$PY" ]; then
     if command -v "$cand" >/dev/null 2>&1 && [ "$(pyver "$cand")" -ge 310 ]; then PY="$cand"; break; fi
   done
 fi
+if [ -n "$PY" ] && [ "$(pyver "$PY")" -ge 314 ] && [ -z "${PYTHON:-}" ]; then
+  # only a brand-new Python: some engines (Piper) have no packages for it yet
+  echo "Found only Python $(( $(pyver "$PY") / 100 )).$(( $(pyver "$PY") % 100 )) - getting a private Python 3.12 instead"
+  PRIV="$(private_python || true)"
+  [ -n "$PRIV" ] && PY="$PRIV"
+fi
 if [ -z "$PY" ]; then
-  echo "Python 3.10 or newer was not found."
+  echo "Python 3.10 or newer was not found - getting a private Python 3.12"
+  PY="$(private_python || true)"
+fi
+if [ -z "$PY" ]; then
+  echo "Python 3.10 or newer was not found and could not be downloaded."
   if [ "$OS" = "Darwin" ]; then
     echo "  macOS with Homebrew:     brew install python@3.12"
     echo "  without Homebrew:        https://www.python.org/downloads/macos/ (3.12)"
@@ -50,19 +92,30 @@ if [ "$PYV" -ge 314 ]; then
 fi
 
 VENV="$SERVER/.venv"
-# A virtualenv made by another Python (e.g. a failed attempt with a too new one) is rebuilt
-if [ -x "$VENV/bin/python" ] && [ "$(pyver "$VENV/bin/python")" != "$PYV" ]; then
-  echo "Rebuilding $VENV for Python $((PYV / 100)).$((PYV % 100))"
-  rm -rf "$VENV"
+# An existing virtualenv is kept (updates are quick) unless it is broken, was made by a too new
+# Python (e.g. a failed attempt with 3.15) or another Python was asked for explicitly (PYTHON=...)
+if [ -e "$VENV" ]; then
+  VV="$(pyver "$VENV/bin/python")"
+  if [ "$VV" -lt 310 ] || { [ "$VV" -ge 314 ] && [ "$PYV" -lt 314 ]; } || { [ -n "${PYTHON:-}" ] && [ "$VV" != "$PYV" ]; }; then
+    echo "Rebuilding $VENV for Python $((PYV / 100)).$((PYV % 100))"
+    rm -rf "$VENV"
+  fi
 fi
 if [ ! -x "$VENV/bin/python" ]; then
   rm -rf "$VENV"
-  if ! "$PY" -m venv "$VENV"; then
-    echo
-    echo "Could not create a Python virtual environment - the venv module is missing."
-    echo "  Ubuntu / Debian / Mint:  sudo apt install python3-venv"
-    echo "Install it and run the installer again."
-    exit 1
+  if ! "$PY" -m venv "$VENV" 2>/dev/null; then
+    # e.g. Debian/Ubuntu without python3-venv: use a private Python instead of asking for sudo
+    rm -rf "$VENV"
+    echo "This Python cannot create virtual environments (venv module missing) - getting a private Python 3.12"
+    PY="$(private_python || true)"
+    if [ -z "$PY" ] || ! "$PY" -m venv "$VENV"; then
+      echo
+      echo "Could not create a Python virtual environment."
+      echo "  Ubuntu / Debian / Mint:  sudo apt install python3-venv"
+      echo "Install it and run the installer again."
+      exit 1
+    fi
+    PYV="$(pyver "$PY")"
   fi
 fi
 VPY="$VENV/bin/python"
@@ -129,11 +182,14 @@ for d in "$HOME/.config/google-chrome" "$HOME/.config/chromium" "$HOME/.config/m
   REGISTERED=1
 done
 if [ -z "${REGISTERED:-}" ]; then
-  echo
-  echo "WARNING: no Chrome / Chromium / Edge / Brave profile found - the extension"
-  echo "will not be able to start the server by itself. Start Chrome once and run the installer"
-  echo "again. (Chromium from Snap or Flatpak does not support this at all - use the .deb/.rpm"
-  echo "Google Chrome, or start the server with ./run_server.sh.)"
+  # Chrome was never started yet: register for it anyway, it reads the file on its first start
+  if [ "$OS" = "Darwin" ]; then d="$HOME/Library/Application Support/Google/Chrome"; else d="$HOME/.config/google-chrome"; fi
+  mkdir -p "$d/NativeMessagingHosts"
+  sed -e "s|__HOST_PATH__|$HOST_SH|" -e "s|__EXTENSION_ID__|$EXT_ID|" "$ROOT/host/pl.polarnik.launcher.json.template" \
+    > "$d/NativeMessagingHosts/pl.polarnik.launcher.json"
+  echo "Registered native messaging host in $d (Chrome has not been started yet)"
+  echo "(Chromium from Snap or Flatpak cannot start the server by itself - use Google Chrome,"
+  echo " or start the server with ./run_server.sh.)"
 fi
 
 # Make the helper scripts and the double-click launchers usable even when the files came
@@ -167,7 +223,37 @@ DESK
   echo "Added \"PolarnikTTS server\" to the applications menu"
 fi
 
+STORE_URL="https://chromewebstore.google.com/detail/gocceeipamkkjphdecegbhbghhogeidb"
+health() { download "http://127.0.0.1:8765/health" 2>/dev/null | grep -q PolarnikTTS; }
+
 echo
-echo "Done. Start the server with: ./run_server.sh"
-echo "Then install PolarnikTTS from the Chrome Web Store (or load extension/ unpacked) and restart Chrome."
+if [ -n "${POLARNIK_ONECLICK:-}" ]; then
+  # one-line install (install-linux.sh): start the server now and open the extension's store page
+  if ! health; then
+    echo "Starting the server..."
+    # detached, in its own session, with no inherited file descriptors (so neither this terminal
+    # nor a "curl | bash" pipe stays attached to it)
+    "$VPY" - "$SERVER" <<'PYSTART'
+import subprocess, sys
+server = sys.argv[1]
+subprocess.Popen([sys.executable, "-m", "polarnik_server", "--config", server + "/config.yaml"], cwd=server,
+                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                 start_new_session=True, close_fds=True)
+PYSTART
+    for _ in $(seq 1 80); do health && break; sleep 0.75; done
+  fi
+  if health; then echo "Server running on http://127.0.0.1:8765"
+  else echo "The server did not answer yet - the extension can start it later (log: $SERVER/logs/server.log)"; fi
+  echo
+  echo "PolarnikTTS is installed."
+  echo "Last step: add the extension to Chrome - its Chrome Web Store page opens now (click 'Add to Chrome')."
+  echo "If Chrome was already open, restart it once so it finds the launcher."
+  if [ -z "${POLARNIK_NO_BROWSER:-}" ]; then
+    if [ "$OS" = "Darwin" ]; then open -a "Google Chrome" "$STORE_URL" 2>/dev/null || open "$STORE_URL" 2>/dev/null || true
+    else (google-chrome "$STORE_URL" >/dev/null 2>&1 & ) 2>/dev/null || xdg-open "$STORE_URL" >/dev/null 2>&1 || true; fi
+  fi
+else
+  echo "Done. Start the server with: ./run_server.sh"
+  echo "Then install PolarnikTTS from the Chrome Web Store (or load extension/ unpacked) and restart Chrome."
+fi
 [ -z "$NO_PIPER" ] || echo "(Piper offline voices were skipped on this system - see the note above.)"

@@ -125,7 +125,10 @@ async function connect(interactive = false) {
     const down = /Failed to fetch/i.test(e.message);
     setStatus($("serverStatus"), down ? t("opt.errServerDown") : t("common.error", { error: e.message }), "err");
     $("btnStop").classList.add("hidden");
-    if (down && isLocalUrl(url)) $("btnStart").classList.remove("hidden");
+    if (down && isLocalUrl(url)) {
+      $("btnStart").classList.remove("hidden");
+      checkLauncher();     // first run after installing from the store: show how to install the server
+    }
     $("manageRoot").innerHTML = `<p class="muted">${t("opt.startToManage")}</p>`;
   } finally {
     $("btnConnect").disabled = false;
@@ -219,7 +222,7 @@ async function startServer() {
       await connect(false);
     } else if (resp?.hostMissing) {
       setStatus($("serverStatus"), t(resp?.os && resp.os !== "win" ? "common.hostMissingUnix" : "common.hostMissing"), "err");
-      if (resp?.os && resp.os !== "win") showUnixInstallHelp();
+      showInstallHelp(resp.os);
     } else {
       setStatus($("serverStatus"), t("common.failed", { error: resp?.error || "?" }), "err");
     }
@@ -228,24 +231,49 @@ async function startServer() {
   }
 }
 
-// Linux/macOS without the launcher: the one-line installer, ready to copy into a terminal.
-const UNIX_INSTALL_CMD = "curl -fsSL https://raw.githubusercontent.com/mrtipeq/PolarnikTTS/main/install-linux.sh | bash";
-function showUnixInstallHelp() {
-  if ($("unixHelp")) return;
+// No launcher yet (fresh install from the Chrome Web Store): one step that installs the engine
+// server, a private Python if needed and the launcher - a line to paste into Win+R / a terminal.
+const INSTALL_CMDS = {
+  win: 'powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/mrtipeq/PolarnikTTS/main/install-windows.ps1 | iex"',
+  unix: "curl -fsSL https://raw.githubusercontent.com/mrtipeq/PolarnikTTS/main/install-linux.sh | bash",
+};
+function showInstallHelp(os) {
+  const kind = os === "win" ? "win" : os === "mac" ? "mac" : "linux";
+  const cmd = kind === "win" ? INSTALL_CMDS.win : INSTALL_CMDS.unix;
+  $("installHelp")?.remove();
   const box = document.createElement("div");
-  box.id = "unixHelp";
+  box.id = "installHelp";
   box.className = "note";
-  box.style.cssText = "margin-top:8px";
-  box.innerHTML = `<p class="muted"></p><div style="display:flex;gap:8px;align-items:center"><code style="flex:1;overflow-wrap:anywhere;padding:6px 8px;border:1px solid var(--line);border-radius:6px"></code><button type="button"></button></div>`;
-  box.querySelector("p").textContent = t("opt.unixInstallHelp");
-  box.querySelector("code").textContent = UNIX_INSTALL_CMD;
+  box.style.cssText = "margin-top:10px;padding:12px 14px;border:1px solid var(--line);border-radius:8px";
+  box.innerHTML = `<p style="margin:0 0 6px"><b></b></p><p class="muted" style="margin:0 0 8px"></p>
+    <div style="display:flex;gap:8px;align-items:center"><code style="flex:1;overflow-wrap:anywhere;padding:6px 8px;border:1px solid var(--line);border-radius:6px"></code><button type="button" class="primary"></button></div>
+    <p class="muted" style="margin:8px 0 0"></p>`;
+  box.querySelector("b").textContent = t("opt.installTitle");
+  box.querySelectorAll("p.muted")[0].textContent = t(`opt.installHelp_${kind}`);
+  box.querySelector("code").textContent = cmd;
+  box.querySelectorAll("p.muted")[1].textContent = t("opt.installAfter");
   const b = box.querySelector("button");
   b.textContent = t("opt.diagCopy");
   b.addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(UNIX_INSTALL_CMD); b.textContent = "✓"; } catch { /* user can select the text */ }
+    try { await navigator.clipboard.writeText(cmd); b.textContent = "✓ " + t("start.copied"); } catch { /* the user can select the text */ }
   });
-  $("serverStatus").insertAdjacentElement("afterend", box);
+  $("serverStatus").closest(".row").insertAdjacentElement("afterend", box);
+  if (location.hash === "#install") box.scrollIntoView({ block: "center" });
 }
+
+// Is the launcher (native messaging host) registered at all? Shows the install box when not.
+async function checkLauncher() {
+  try {
+    const resp = await chrome.runtime.sendMessage({ type: "server_status" });
+    if (resp?.hostMissing) {
+      setStatus($("serverStatus"), t("opt.notInstalled"), "err");
+      showInstallHelp(resp.os);
+      return false;
+    }
+  } catch { /* service worker not reachable - nothing to say */ }
+  return true;
+}
+window.addEventListener("hashchange", () => { if (location.hash === "#install") checkLauncher(); });
 
 let currentAudio = null;
 async function testVoice() {
