@@ -336,5 +336,7 @@
   "opt.installHelp_mac": "Otwórz Terminal (Cmd+Spacja, wpisz „Terminal”), wklej poniższą linijkę i naciśnij Enter. Instalator sam pobierze wszystko, czego potrzeba (także Pythona), do folderu PolarnikTTS w Twoim katalogu domowym i uruchomi serwer. Bez sudo.",
   "opt.installHelp_linux": "Otwórz terminal (Ctrl+Alt+T), wklej poniższą linijkę i naciśnij Enter. Instalator sam pobierze wszystko, czego potrzeba (także Pythona), do ~/PolarnikTTS i uruchomi serwer. Bez sudo.",
   "opt.installAfter": "Gdy instalator skończy, uruchom Chrome ponownie (zamknij wszystkie okna) – od tej pory przycisk „Uruchom serwer” działa sam.",
-  "start.howToInstall": "Jak zainstalować"
+  "start.howToInstall": "Jak zainstalować",
+  "opt.tr_google": "Google Translate (darmowy, bez klucza)",
+  "opt.tr_offline": "Offline – na tym komputerze (bez klucza i limitów, prostsze tłumaczenie)"
 }

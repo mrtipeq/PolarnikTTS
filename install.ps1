@@ -3,19 +3,19 @@
   Installs the PolarnikTTS engine server on Windows (creates server\.venv, installs extras, downloads Piper voices).
 
 .EXAMPLE
-  .\install.ps1                              # base + edge-tts + piper (no GPU needed)
+  .\install.ps1                              # base + edge-tts + piper + offline translator (no GPU needed)
   .\install.ps1 -Extras edge,piper,chatterbox   # also installs Chatterbox into server\envs\chatterbox
   (GPU engines can also be installed later from the extension's options page)
 
 .PARAMETER Extras
-  Comma-separated list of extras from server\pyproject.toml: edge, piper, chatterbox, xtts, elevenlabs, all.
+  Comma-separated list of extras from server\pyproject.toml: edge, piper, offline, chatterbox, xtts, elevenlabs, all.
 .PARAMETER Python
   Python to use: a command ("py -3.12") or the full path to python.exe.
 .PARAMETER Cuda
   Kept for compatibility; GPU engines now pick their own CUDA build automatically (isolated envs).
 #>
 param(
-  [string]$Extras = "edge,piper",
+  [string]$Extras = "edge,piper,offline",
   [string]$Cuda = "",
   [string]$Python = ""
 )
@@ -63,7 +63,9 @@ Invoke-Checked "pip upgrade" { & $vpy -m pip install --upgrade pip wheel }
 $extrasList = $Extras.Split(",") | ForEach-Object { $_.Trim() } | Where-Object { $_ }
 # Heavy GPU engines live in isolated virtualenvs (server\envs\<engine>) - handled after the base install
 $heavy = @($extrasList | Where-Object { $_ -in @("chatterbox", "xtts") })
-$extrasList = @($extrasList | Where-Object { $_ -notin @("chatterbox", "xtts") })
+# The offline translator is optional: installed separately so a missing wheel never stops the install
+$offline = ($extrasList -contains "offline") -or ($extrasList -contains "all")
+$extrasList = @($extrasList | Where-Object { $_ -notin @("chatterbox", "xtts", "offline") })
 if (-not $extrasList) { $extrasList = @("edge") }
 
 $spec = "$server[$($extrasList -join ',')]"
@@ -74,6 +76,20 @@ $cfg = Join-Path $server "config.yaml"
 if (-not (Test-Path $cfg)) {
   Copy-Item (Join-Path $server "config.example.yaml") $cfg
   Write-Host "Created $cfg - edit it to enable engines / API keys."
+}
+
+if ($offline) {
+  Write-Host "Installing the offline translator (works without internet, keys or limits)"
+  & $pip install -e "$server[offline]"
+  if ($LASTEXITCODE -eq 0) {
+    Push-Location $server
+    try {
+      & $vpy (Join-Path $server "scripts\download_models.py") offline en pl
+      if ($LASTEXITCODE -ne 0) { Write-Host "WARNING: the offline model was not downloaded now - it will be fetched on first use." }
+    } finally { Pop-Location }
+  } else {
+    Write-Host "WARNING: the offline translator could not be installed on this system - everything else works."
+  }
 }
 
 if ($extrasList -contains "piper" -or $extrasList -contains "all") {

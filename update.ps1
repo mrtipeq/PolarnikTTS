@@ -84,6 +84,9 @@ try {
   Write-Host "Updating Python packages: -e $spec"
   & $vpy -m pip install --upgrade --upgrade-strategy only-if-needed -e $spec
   if ($LASTEXITCODE -ne 0) { throw "pip install failed (exit code $LASTEXITCODE)" }
+  # offline translator (added in server 0.5.0): optional, a failure does not stop the update
+  & $vpy -m pip install --upgrade-strategy only-if-needed -e "$server[offline]"
+  if ($LASTEXITCODE -ne 0) { Write-Host "WARNING: the offline translator could not be installed - everything else works." }
 
   # 5. Re-register the Chrome launcher (native messaging host) for this folder
   & (Join-Path $root "install_host.ps1")

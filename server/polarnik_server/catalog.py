@@ -153,6 +153,8 @@ TRANSLATORS: dict[str, dict[str, Any]] = {
                   "defaults": {"model": "claude-haiku-4-5"}},
     "google": {"type": "google_free", "name": "Google Translate (free, no key)",
                "fields": [], "defaults": {}, "builtin": True},
+    "offline": {"type": "offline", "name": "Offline (on this computer, no key)",
+                "fields": [], "defaults": {}, "builtin": True},
     "deepl": {"type": "deepl", "name": "DeepL",
               "fields": [{"key": "api_key", "type": "secret"}, {"key": "base_url", "type": "text"}],
               "defaults": {"base_url": "https://api-free.deepl.com"}},

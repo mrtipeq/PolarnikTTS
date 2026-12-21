@@ -9,12 +9,14 @@ from .anthropic_tr import AnthropicTranslator
 from .base import Translator, TranslatorInfo  # noqa: F401
 from .deepl_tr import DeepLTranslator
 from .google_free import GoogleFreeTranslator
+from .offline import OfflineTranslator
 from .openai_compat import OpenAICompatTranslator
 
 log = logging.getLogger(__name__)
 
 TRANSLATOR_CLASSES: dict[str, type[Translator]] = {
-    cls.type: cls for cls in (OpenAICompatTranslator, AnthropicTranslator, DeepLTranslator, GoogleFreeTranslator)
+    cls.type: cls for cls in (OpenAICompatTranslator, AnthropicTranslator, DeepLTranslator, GoogleFreeTranslator,
+                              OfflineTranslator)
 }
 
 
@@ -24,7 +26,7 @@ def _catalog_type(tid: str) -> str | None:
     return (TRANSLATORS.get(tid) or {}).get("type")
 
 
-def build_translators(translators_cfg: dict[str, Any]) -> tuple[dict[str, Translator], str]:
+def build_translators(translators_cfg: dict[str, Any], models_dir: str | None = None) -> tuple[dict[str, Translator], str]:
     """Instantiate enabled translators. Returns (translators, default_id)."""
     out: dict[str, Translator] = {}
     default = str((translators_cfg or {}).get("default", "youtube"))
@@ -47,4 +49,15 @@ def build_translators(translators_cfg: dict[str, Any]) -> tuple[dict[str, Transl
     gcfg = (translators_cfg or {}).get("google")
     if "google" not in out and not (isinstance(gcfg, dict) and gcfg.get("enabled") is False):
         out["google"] = GoogleFreeTranslator("google", {})
+    # Built-in offline translator (OPUS-MT models on this computer): the last resort that never
+    # refuses. Listed even when its packages are missing, so the options page can say why.
+    ocfg = (translators_cfg or {}).get("offline")
+    if "offline" not in out and not (isinstance(ocfg, dict) and ocfg.get("enabled") is False):
+        ocfg = dict(ocfg) if isinstance(ocfg, dict) else {}
+        if models_dir and not ocfg.get("models_dir"):
+            ocfg["models_dir"] = str(models_dir) + "/translate"
+        out["offline"] = OfflineTranslator("offline", ocfg)
+        info = out["offline"].info()
+        log.info("Translator %-10s %s%s", "offline", "ready" if info.ready else "NOT ready",
+                 f" ({info.reason})" if info.reason else "")
     return out, default

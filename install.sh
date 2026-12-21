@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Installs the PolarnikTTS engine server on Linux/macOS.
-#   ./install.sh                         # base + edge-tts + piper
+#   ./install.sh                         # base + edge-tts + piper + offline translator
 #   EXTRAS=edge,piper,chatterbox ./install.sh   # GPU engines go to isolated envs (server/envs/<engine>)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SERVER="$ROOT/server"
-EXTRAS="${EXTRAS:-edge,piper}"
+EXTRAS="${EXTRAS:-edge,piper,offline}"
 CUDA="${CUDA:-}"
 PY="${PYTHON:-}"
 OS="$(uname -s)"
@@ -123,8 +123,14 @@ VPY="$VENV/bin/python"
 
 HEAVY=""
 LIGHT=""
+OFFLINE=""
 for x in $(echo "$EXTRAS" | tr ',' ' '); do
-  case "$x" in chatterbox|xtts) HEAVY="$HEAVY $x" ;; *) LIGHT="$LIGHT,$x" ;; esac
+  case "$x" in
+    chatterbox|xtts) HEAVY="$HEAVY $x" ;;
+    offline) OFFLINE=1 ;;                 # optional, installed separately below
+    all) LIGHT="$LIGHT,edge,piper"; OFFLINE=1 ;;
+    *) LIGHT="$LIGHT,$x" ;;
+  esac
 done
 LIGHT="${LIGHT#,}"; [ -n "$LIGHT" ] || LIGHT="edge"
 
@@ -160,6 +166,16 @@ case "${NO_PIPER:+skip},$EXTRAS," in
     (cd "$SERVER" && "$VPY" scripts/download_models.py piper)
     ;;
 esac
+
+if [ -n "$OFFLINE" ]; then
+  echo "Installing the offline translator (works without internet, keys or limits)"
+  if "$VPY" -m pip install -e "$SERVER[offline]"; then
+    (cd "$SERVER" && "$VPY" scripts/download_models.py offline en pl) \
+      || echo "WARNING: the offline model was not downloaded now - it will be fetched on first use."
+  else
+    echo "WARNING: the offline translator could not be installed on this system - everything else works."
+  fi
+fi
 
 for h in $HEAVY; do
   echo "Installing $h into its isolated environment (several GB)"

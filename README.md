@@ -141,6 +141,21 @@ the subtitle time slot and plays it on a Web Audio clock while ducking the origi
 `anthropic`, `deepl`, and `youtube` (YouTube's own auto-translate, handled inside the extension).
 LLM providers restore punctuation and sentence boundaries; DeepL and YouTube do not.
 
+Two translators are built in and need no key:
+
+- `google` - the free Google Translate web endpoint. When Google answers with a captcha for your
+  network it is paused for 15 minutes (the captcha is never bypassed).
+- `offline` - OPUS-MT models (University of Helsinki, CC-BY 4.0, packaged by Argos Translate) run
+  on the CPU with CTranslate2. A model of ~70-90 MB per language direction is downloaded on first
+  use into `server/models/translate/` (the installers fetch English -> Polish right away);
+  languages without a direct model go through English. No account, no limits, no internet after
+  the download; the translation is simpler than DeepL or an LLM.
+
+**Fallback chain.** When the chosen translator fails, the voice-over does not stop: it switches to
+the next available one - YouTube -> your own translators (DeepL, Gemini, OpenAI, Claude, Ollama)
+-> Google -> offline. A translator that failed for a lasting reason (quota used up, key rejected,
+rate limit, captcha) is skipped for a while (6 h / 1 h / 15 min) in every tab.
+
 ## Installation
 
 ### Quick install (one step, no administrator rights)

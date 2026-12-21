@@ -49,7 +49,7 @@ class State:
     def __init__(self, config: Config):
         self.config = config
         self.engines: dict[str, Engine] = build_engines(config.engines, config.models_dir, config.base_dir, config.translators)
-        self.translators, self.default_translator = build_translators(config.translators)
+        self.translators, self.default_translator = build_translators(config.translators, str(config.models_dir))
         self.cache = AudioCache(config.cache_dir)
         self.started = time.time()
         self.warm_generation = 0

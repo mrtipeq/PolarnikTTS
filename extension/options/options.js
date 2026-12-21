@@ -3,6 +3,7 @@ import { loadSettings, saveSettings } from "../lib/settings.js";
 import { createManager } from "./manage.js";
 import { speakable, parseRules } from "../lib/pronounce.js";
 import { showStartDialog } from "../lib/startdialog.js";
+import { rankTranslators, cooledDown, coolDown, clearCoolDown, translatorFailure, translatorName } from "../lib/translators.js";
 import { initI18n, localizeDom, resolveTargetLang, systemLang, UI_LANGS, TARGET_LANGS } from "../lib/i18n.js";
 
 const $ = (id) => document.getElementById(id);
@@ -79,7 +80,7 @@ function fillTranslators(data) {
     opt.value = tr.id;
     opt.textContent = tr.id === "youtube"
       ? t("opt.youtubeAuto")
-      : `${tr.name} [${tr.id}]${tr.ready ? "" : ` – ${t("opt.unavailable")}: ${tr.reason}`}${tr.restores_punctuation ? ` – ${t("panel.restoresPunctuation")}` : ""}`;
+      : `${t.has(`opt.tr_${tr.id}`) ? t(`opt.tr_${tr.id}`) : tr.name} [${tr.id}]${tr.ready ? "" : ` – ${t("opt.unavailable")}: ${tr.reason}`}${tr.restores_punctuation ? ` – ${t("panel.restoresPunctuation")}` : ""}`;
     opt.disabled = !tr.ready;
     sel.appendChild(opt);
   }
@@ -304,35 +305,46 @@ async function testVoice() {
 
 async function testTranslator() {
   const client = lastClient || new ServerClient($("serverUrl").value.trim() || "http://127.0.0.1:8765", $("serverToken").value);
-  let translator = $("translator").value;
+  const chosen = $("translator").value;
   const out = $("translateTestResult");
   out.classList.add("hidden");
-  let prefix = "";
-  if (translator === "youtube") {
-    // YouTube's own translation runs in the player and cannot be tested here - test the
-    // translator the voice-over switches to when YouTube refuses (same order as content.js)
-    const order = ["deepl", "gemini", "openai", "anthropic", "ollama"];
-    try {
-      const { items = [] } = await client.translators();
-      const ready = items.filter((x) => x.ready && x.id !== "youtube" && x.id !== "google")
-        .sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));
-      translator = ready[0]?.id || "google";
-    } catch { translator = "google"; }
-    prefix = `${t("opt.youtubeFallbackTest", { translator })} `;
-  }
   const text = $("translateTestText").value.trim();
   if (!text) { setStatus($("translateTestStatus"), t("opt.enterSentence"), "err"); return; }
   setStatus($("translateTestStatus"), t("opt.translating"));
   $("btnTranslateTest").disabled = true;
+  // YouTube's own translation runs in the player and cannot be tested here - test the chain
+  // the voice-over falls back to (same order and skip rules as content.js). An explicitly
+  // chosen translator is tested on its own, and a success clears its "skip for a while".
+  let chain = [chosen];
+  if (chosen === "youtube") {
+    try {
+      const { items = [] } = await client.translators();
+      chain = rankTranslators(items, await cooledDown());
+      if (!chain.length) chain = rankTranslators(items);       // everything paused: try anyway
+    } catch { chain = ["google"]; }
+  }
+  const failed = [];
   try {
-    const t0 = performance.now();
-    const res = await client.translate({ sentences: [text], sourceLang: "auto", translator, targetLang: targetLang() });
-    const ms = Math.round(performance.now() - t0);
-    out.textContent = res.translations[0] || t("opt.emptyReply");
-    out.classList.remove("hidden");
-    setStatus($("translateTestStatus"), `${prefix}${res.translator}: ${ms} ms${ms > 8000 ? ` – ${t("opt.slowTranslator")}` : ""}`, ms > 8000 ? "" : "ok");
-  } catch (e) {
-    setStatus($("translateTestStatus"), prefix + t("common.error", { error: e.message }), "err");
+    for (const tid of chain) {
+      try {
+        const t0 = performance.now();
+        const res = await client.translate({ sentences: [text], sourceLang: "auto", translator: tid, targetLang: targetLang() });
+        const ms = Math.round(performance.now() - t0);
+        await clearCoolDown(tid);
+        out.textContent = res.translations[0] || t("opt.emptyReply");
+        out.classList.remove("hidden");
+        const head = chosen === "youtube" ? `${t("opt.youtubeFallbackTest", { translator: translatorName(tid) })} ` : "";
+        const skipped = failed.length ? ` (${failed.join("; ")})` : "";
+        setStatus($("translateTestStatus"), `${head}${translatorName(tid)}: ${ms} ms${ms > 8000 ? ` – ${t("opt.slowTranslator")}` : ""}${skipped}`,
+          ms > 8000 || failed.length ? "" : "ok");
+        return;
+      } catch (e) {
+        const f = translatorFailure(e.message, t);
+        await coolDown(tid, f.ms);
+        failed.push(`${translatorName(tid)}: ${f.why}`);
+      }
+    }
+    setStatus($("translateTestStatus"), t("err.noTranslatorLeft", { why: failed.join("; ") || "-" }), "err");
   } finally {
     $("btnTranslateTest").disabled = false;
   }

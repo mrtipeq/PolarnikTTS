@@ -3,6 +3,7 @@
 
 Usage:
   python scripts/download_models.py piper [voice ...]   # default: pl_PL-gosia-medium pl_PL-darkman-medium
+  python scripts/download_models.py offline [from to]   # offline translator model, default: en pl
   (Chatterbox / XTTS: use scripts/install_engine.py, which installs them into isolated envs
    and downloads their weights.)
 Paths follow config.yaml (server.models_dir).
@@ -46,8 +47,16 @@ def xtts(models_dir: Path) -> None:
     print("XTTS-v2 cached in", os.environ["TTS_HOME"])
 
 
+def offline(models_dir: Path, args: list[str]) -> None:
+    from polarnik_server.translators.offline import prefetch
+
+    src, tgt = (args[0], args[1]) if len(args) >= 2 else ("en", args[0] if args else "pl")
+    steps = prefetch(src, tgt, str(models_dir / "translate"))
+    print("Offline translation ready:", ", ".join(f"{a}->{b}" for a, b in steps) or "nothing to download")
+
+
 def main() -> None:
-    if len(sys.argv) < 2 or sys.argv[1] not in ("piper", "chatterbox", "xtts"):
+    if len(sys.argv) < 2 or sys.argv[1] not in ("piper", "offline", "chatterbox", "xtts"):
         print(__doc__)
         sys.exit(2)
     if sys.argv[1] in ("chatterbox", "xtts"):
@@ -58,6 +67,8 @@ def main() -> None:
     what = sys.argv[1]
     if what == "piper":
         piper(models_dir, sys.argv[2:] or PIPER_DEFAULT_VOICES)
+    elif what == "offline":
+        offline(models_dir, sys.argv[2:])
     elif what == "chatterbox":
         chatterbox(models_dir)
     else:

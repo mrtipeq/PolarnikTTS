@@ -135,7 +135,7 @@ def build_router(state) -> APIRouter:  # noqa: C901 - one place for all manageme
                 stop()
         state.engines = build_engines(state.config.engines, state.config.models_dir, state.config.base_dir,
                                       state.config.translators)
-        state.translators, state.default_translator = build_translators(state.config.translators)
+        state.translators, state.default_translator = build_translators(state.config.translators, str(state.config.models_dir))
         log.info("Engines reloaded: %s", ", ".join(state.engines) or "none")
         state.warm_up()
 

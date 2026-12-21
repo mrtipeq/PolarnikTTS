@@ -11,6 +11,9 @@
   const { eventsToLines, linesToSentences, isPolishLike, parseTimedtext } = await import(chrome.runtime.getURL("content/captions.js"));
   const { initI18n, resolveTargetLang, normalizeLangTag, youtubeTlang, TARGET_LANGS } = await import(chrome.runtime.getURL("lib/i18n.js"));
   const { speakable } = await import(chrome.runtime.getURL("lib/pronounce.js"));
+  const { rankTranslators, cooledDown, coolDown, translatorFailure: classifyFailure, translatorName } =
+    await import(chrome.runtime.getURL("lib/translators.js"));
+  const translatorFailure = (msg) => classifyFailure(msg, t);
 
   // Diagnostic log: console + an in-memory ring buffer the popup can copy ("Copy log").
   const LOG = [];
@@ -87,35 +90,6 @@
   let session = null;      // active VoiceOverSession for the current video
   let notice = "";           // user-visible remark for the current video (cleared on restart)
 
-  // Server translators that just failed for a reason that will not go away in a minute (quota
-  // used up, key rejected, rate limit, captcha) are skipped for a while - in every tab, so the
-  // next video does not run into the same wall. { id: untilMs } in chrome.storage.local.
-  const COOLDOWN_KEY = "translatorCooldown";
-  async function cooledDown() {
-    try {
-      const { [COOLDOWN_KEY]: m = {} } = await chrome.storage.local.get(COOLDOWN_KEY);
-      const now = Date.now();
-      return new Set(Object.entries(m).filter(([, until]) => until > now).map(([id]) => id));
-    } catch { return new Set(); }
-  }
-  async function coolDown(id, ms) {
-    try {
-      const { [COOLDOWN_KEY]: m = {} } = await chrome.storage.local.get(COOLDOWN_KEY);
-      const now = Date.now();
-      for (const [k, until] of Object.entries(m)) if (until <= now) delete m[k];
-      m[id] = now + ms;
-      await chrome.storage.local.set({ [COOLDOWN_KEY]: m });
-    } catch { /* extension reloaded */ }
-  }
-  /** Why a translator failed, for the user and for how long to skip it (0 = transient). */
-  function translatorFailure(msg) {
-    const m = String(msg || "");
-    if (/\b456\b|quota|limit exceeded|character limit/i.test(m)) return { why: t("err.translatorQuota"), ms: 6 * 3600e3 };
-    if (/\b(401|403)\b|unauthori[sz]ed|forbidden|invalid (api )?key|not configured/i.test(m)) return { why: t("err.translatorAuth"), ms: 3600e3 };
-    if (/\b429\b|too many requests|rate.?limit/i.test(m)) return { why: t("err.rateLimited"), ms: 15 * 60e3 };
-    if (/blocked (requests from this network|by Google)/i.test(m)) return { why: t("err.googleBlocked"), ms: 15 * 60e3 };
-    return { why: m.replace(/^\/translate: (HTTP \d+ )?/, "").slice(0, 160), ms: 0 };
-  }
   let button = null;       // player-bar button element
   let panel = null;        // in-player settings panel
 
@@ -344,7 +318,7 @@
         this.mode = "server";
         this.youtubeRefused = true;
         this.translatorOverride = (await this.pickFallbackTranslator()) || "google";
-        const trName = this.translatorOverride === "google" ? "Google Translate" : this.translatorOverride;
+        const trName = translatorName(this.translatorOverride);
         notice = t(got.rateLimited ? "notice.youtubeRateLimited" : "notice.youtubeTranslateFailed", { translator: trName });
         warn(`YouTube translation unavailable${got.rateLimited ? " (HTTP 429)" : ""} - using the original track and the server translator "${this.translatorOverride}"`);
         got = await this.fetchTrackBody(ct, wantLang, wantKind, "");
@@ -367,19 +341,13 @@
      *  network's Google quota), the free built-in Google Translate as the last resort. Skips
      *  translators that failed recently (see coolDown) and those in `exclude`. null = none left. */
     async pickFallbackTranslator(exclude = []) {
-      const order = ["deepl", "gemini", "openai", "anthropic", "ollama"];
       const skip = new Set([...exclude, ...(await cooledDown())]);
       try {
         const { items = [] } = await this.client.translators();
         log("server translators ready:", items.filter((x) => x.ready).map((x) => x.id).join(", ") || "none",
           skip.size ? `(skipping ${[...skip].join(", ")})` : "");
-        const ready = items.filter((x) => x.ready && x.id !== "youtube" && !skip.has(x.id));
-        const own = ready.filter((x) => x.id !== "google");
-        own.sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));
-        if (own.length) return own[0].id;
-        if (ready.some((x) => x.id === "google")) return "google";
-        if (!items.length && !skip.has("google")) return "google";   // old server without a list
-        return null;
+        if (!items.length) return skip.has("google") ? null : "google";      // old server without a list
+        return rankTranslators(items, skip)[0] || null;
       } catch (e) {
         warn("could not list the server translators:", e.message);
         return skip.has("google") ? null : "google";
@@ -540,8 +508,7 @@
           const next = await this.pickFallbackTranslator(this.triedTranslators);
           if (this.destroyed) return;
           if (next) {
-            const name = (id) => (id === "google" ? "Google Translate" : id);
-            notice = t("notice.translatorSwitched", { from: name(current), why: failure.why, to: name(next) });
+            notice = t("notice.translatorSwitched", { from: translatorName(current), why: failure.why, to: translatorName(next) });
             warn(`translator "${current}" failed (${failure.why}) - switching to "${next}"`);
             this.translatorOverride = next;
             this.translateFailures = 0;
